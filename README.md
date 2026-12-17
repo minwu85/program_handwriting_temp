@@ -17,7 +17,7 @@ A small Python program that turns typed text into a page that looks handwritten,
 
 ## Status
 
-Version 0.4.0, early development. A window (Display on the left, Editor on the right) lets you open or create a form project, draw boxes (zones) on it with the mouse, type text into each, choose a font and style, and watch the handwritten page update. Command-line tools do the same without the window. Export to PDF and printing come in later versions (0.5.0); for now the window exports a PNG.
+Version 0.5.0, early development. A window (Display on the left, Editor on the right) lets you open or create a form project, draw boxes (zones) on it with the mouse, type text into each, choose a font and style, and watch the handwritten page update. Command-line tools do the same without the window. You can export a PNG or a PDF (real page size, 300 DPI), print, and print a calibration page to correct a printer that prints slightly off or small. Printing has been tested up to a PDF; it has **not** yet been checked on paper.
 
 Try it (Windows, PowerShell):
 
@@ -29,7 +29,14 @@ python examples/make_demo.py --font C:\Windows\Fonts\Inkfree.ttf
 python -m handwriting_sim output\demo\project.json
 ```
 
-The window needs PySide6 (installed by `.[dev]`, or by `.[gui]` alone). In it: drag on the page to draw a zone, drag a zone to move it, drag its corner to resize it, Ctrl + mouse wheel to zoom, middle button to pan. A zone drawn in red means its text does not fit. File menu: New from template image, Open, Save, Save As, Export PNG. Pages update about a second after each change.
+The window needs PySide6 (installed by `.[dev]`, or by `.[gui]` alone). In it: drag on the page to draw a zone, drag a zone to move it, drag its corner to resize it, Ctrl + mouse wheel to zoom, middle button to pan. A zone drawn in red means its text does not fit. File menu: New from template image, Open, Save, Save As, Export PNG, Export PDF, Print, Print calibration page, Print adjustment. Pages update about a second after each change.
+
+### Printing so it lines up with a real form
+
+1. File, Print calibration page. Choose your printer and print at 100% (actual size, not "fit to page").
+2. Measure the 100 mm bar with a ruler, and check that the crosses are 10 mm from the paper edges.
+3. File, Print adjustment: type the length you measured and press "Use this to set the scale"; set the shift if the crosses are off. These numbers are kept on this computer and apply to Print only (exported files are always exact).
+4. Print the form. The first Print can take a while with some printers (the window says "Contacting the printer…").
 
 The command-line tools:
 
@@ -37,7 +44,7 @@ The command-line tools:
 python -m handwriting_sim.core.render "Hello" --font C:\Windows\Fonts\segoesc.ttf --seed 7 --out output\hello.png
 ```
 
-Options: `--file` (read text from a file), `--size` (points), `--line-spacing`, `--margin-mm`, `--dpi`, `--ink`. Long text goes onto extra pages (`hello_1.png`, `hello_2.png`). Run the tests with `pytest`.
+Options: `--file` (read text from a file), `--size` (points), `--line-spacing`, `--margin-mm`, `--dpi`, `--ink`. Long text goes onto extra pages (`hello_1.png`, `hello_2.png`). Run the tests with `pytest`. Export and calibration also work without the window: `python -m handwriting_sim.core.export output\demo\project.json --pdf output\demo\page.pdf --calibration output\demo\calibration.png` (needs `img2pdf` for the PDF: `pip install img2pdf`).
 
 Hand-written look: `--jitter` sets how strong it is (0 = perfectly even, 1 = default, 2 = strong). `--seed` repeats a look. Without `--seed` a random one is used and printed, so you can reuse a page you like.
 

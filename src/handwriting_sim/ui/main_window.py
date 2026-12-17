@@ -4,8 +4,9 @@ import sys
 import time
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSettings, Qt
 from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtPrintSupport import QPrintDialog, QPrinter
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -17,8 +18,17 @@ from PySide6.QtWidgets import (
 
 import handwriting_sim
 from handwriting_sim.core.compose import render_project
+from handwriting_sim.core.export import apply_print_adjust, calibration_page, save_pdf, save_png
 from handwriting_sim.ui.display_view import DisplayPanel
 from handwriting_sim.ui.editor_panel import IMAGE_FILTER, EditorPanel
+from handwriting_sim.ui.print_support import (
+    PrintAdjust,
+    PrintAdjustDialog,
+    load_adjust,
+    new_settings,
+    print_page,
+    save_adjust,
+)
 from handwriting_sim.ui.render_manager import RenderManager
 from handwriting_sim.ui.state import ProjectState
 
@@ -27,8 +37,9 @@ TITLE = "Handwriting Simulator"
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, delay_ms: int = 300):
+    def __init__(self, delay_ms: int = 300, settings: QSettings | None = None):
         super().__init__()
+        self.settings = settings if settings is not None else new_settings()
         self.state = ProjectState()
         self.manager = RenderManager(delay_ms)
         self.display = DisplayPanel()
@@ -85,6 +96,11 @@ class MainWindow(QMainWindow):
         self.action_save_as = add(file_menu, "Save As…", self.save_as, "Ctrl+Shift+S")
         file_menu.addSeparator()
         self.action_export = add(file_menu, "Export PNG…", self.export_png, "Ctrl+E")
+        self.action_export_pdf = add(file_menu, "Export PDF…", self.export_pdf, "Ctrl+Shift+E")
+        file_menu.addSeparator()
+        self.action_print = add(file_menu, "Print…", self.print_page_now, "Ctrl+P")
+        self.action_print_calibration = add(file_menu, "Print calibration page…", self.print_calibration)
+        self.action_print_adjust = add(file_menu, "Print adjustment…", self.edit_print_adjustment)
         file_menu.addSeparator()
         add(file_menu, "Quit", self.close, "Ctrl+Q")
         view_menu = self.menuBar().addMenu("&View")
@@ -226,13 +242,101 @@ class MainWindow(QMainWindow):
             path = path.with_suffix(".png")
         try:
             result = render_project(self.state.project)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            result.page.save(path, dpi=(self.state.project.dpi, self.state.project.dpi))
+            save_png(result.page, path, self.state.project.dpi)
         except (ValueError, OSError) as problem:
             self.statusBar().showMessage(f"Could not export: {problem}", 10000)
             return False
         self.statusBar().showMessage(f"Exported {path.name}", 4000)
         return True
+
+    def choose_pdf_path(self) -> Path | None:
+        path, _filter = QFileDialog.getSaveFileName(self, "Export PDF", "", "PDF document (*.pdf)")
+        return Path(path) if path else None
+
+    def export_pdf(self) -> bool:
+        """Write the page as a PDF of the real page size. Never uses the print adjustment."""
+        path = self.choose_pdf_path()
+        if not path:
+            return False
+        if path.suffix.lower() != ".pdf":
+            path = path.with_suffix(".pdf")
+        try:
+            result = render_project(self.state.project)
+            save_pdf([result.page], path, self.state.project.dpi)
+        except (ValueError, OSError, ImportError) as problem:
+            self.statusBar().showMessage(f"Could not export: {problem}", 10000)
+            return False
+        self.statusBar().showMessage(f"Exported {path.name}", 4000)
+        return True
+
+    # ----- printing -----
+
+    def make_printer(self) -> QPrinter:
+        return QPrinter(QPrinter.PrinterMode.HighResolution)
+
+    def run_print_dialog(self, printer: QPrinter) -> bool:
+        """Show the system print dialog. True if the user pressed Print."""
+        return QPrintDialog(printer, self).exec() == QPrintDialog.DialogCode.Accepted
+
+    def run_adjust_dialog(self, current: PrintAdjust) -> PrintAdjust | None:
+        dialog = PrintAdjustDialog(current, self)
+        return dialog.values() if dialog.exec() == PrintAdjustDialog.DialogCode.Accepted else None
+
+    def print_adjust(self) -> PrintAdjust:
+        return load_adjust(self.settings)
+
+    def edit_print_adjustment(self) -> bool:
+        chosen = self.run_adjust_dialog(self.print_adjust())
+        if chosen is None:
+            return False
+        save_adjust(self.settings, chosen)
+        self.statusBar().showMessage("Print adjustment saved (applies to printing only)", 4000)
+        return True
+
+    def _send_to_printer(self, page, what: str) -> bool:
+        project = self.state.project
+        # Asking Windows for the default printer can be slow (measured: about 50 s for one Wi-Fi
+        # printer's driver, under a second for others), so say what is happening first.
+        self.statusBar().showMessage("Contacting the printer… this can take a while with some printers.")
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        QApplication.processEvents()
+        try:
+            printer = self.make_printer()
+        finally:
+            QApplication.restoreOverrideCursor()
+        if not self.run_print_dialog(printer):
+            self.statusBar().clearMessage()
+            return False
+        if not print_page(printer, page, project.page_width_mm, project.page_height_mm):
+            self.statusBar().showMessage(f"Could not print {what}: the printer did not accept the job", 10000)
+            return False
+        self.statusBar().showMessage(f"Sent {what} to the printer. Print at 100%, not 'fit to page'.", 8000)
+        return True
+
+    def print_page_now(self) -> bool:
+        """Print the form with the saved print adjustment. The page is drawn fresh at the project's DPI."""
+        project = self.state.project
+        try:
+            result = render_project(project)
+            adjust = self.print_adjust()
+            page = apply_print_adjust(result.page, adjust.dx_mm, adjust.dy_mm, adjust.scale_percent, project.dpi)
+        except (ValueError, OSError) as problem:
+            self.statusBar().showMessage(f"Could not print: {problem}", 10000)
+            return False
+        sent = self._send_to_printer(page, "the page")
+        if sent and result.overflow:
+            self.statusBar().showMessage(f"Printed, but the text does not all fit in: {', '.join(result.overflow)}", 10000)
+        return sent
+
+    def print_calibration(self) -> bool:
+        """Print the test sheet. The print adjustment is NOT applied: it shows the printer as it is."""
+        project = self.state.project
+        try:
+            sheet = calibration_page(project.page_width_mm, project.page_height_mm, project.dpi)
+        except ValueError as problem:
+            self.statusBar().showMessage(f"Could not print the calibration page: {problem}", 10000)
+            return False
+        return self._send_to_printer(sheet, "the calibration page")
 
     def closeEvent(self, event) -> None:  # noqa: N802
         if self._can_continue():

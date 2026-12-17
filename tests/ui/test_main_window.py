@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 from PIL import Image
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSettings, Qt
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtTest import QTest
 
@@ -15,8 +15,10 @@ LEFT, NO_MOD = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
 
 
 @pytest.fixture
-def window(qapp, wait_until):
-    w = MainWindow(delay_ms=10)
+def window(qapp, wait_until, tmp_path_factory):
+    # A throw-away settings file, so the tests never touch the real per-machine settings.
+    settings = QSettings(str(tmp_path_factory.mktemp("settings") / "s.ini"), QSettings.Format.IniFormat)
+    w = MainWindow(delay_ms=10, settings=settings)
     w.resize(1200, 800)
     w.show()
     qapp.processEvents()

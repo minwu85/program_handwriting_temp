@@ -76,6 +76,7 @@ program_handwriting_temp/
       export.py         # PNG, PDF, print                     (0.5.0)
     ui/                 # PySide6 code                         (0.4.0)
       main_window.py  display_view.py  editor_panel.py  state.py  render_manager.py   (0.4.0)
+      print_support.py  # printing at real size, print adjustment dialog   (0.5.0)
       asset_manager.py                                                              (1.1.0)
   assets/fonts/  assets/templates/  assets/presets/
   examples/             # small scripts to try the program     (0.3.0)
@@ -101,13 +102,13 @@ Type text, choose a font and a template, see a handwritten-looking page, and pri
 | 0.2.0 | Natural look | seeded per-character variation, `--jitter`, `--seed` | completed |
 | 0.3.0 | Templates and zones | image template, multiply blend, zones, Project JSON, `compose.py` added to the architecture | completed |
 | 0.4.0 | GUI | Display + Editor, drag-a-box zones, live re-render on a background thread; render speed fixed first | completed (a change shows after about 1.1 s on the demo page) |
-| 0.5.0 | Export and print | PNG, PDF at 300 DPI, print dialog, calibration page, margin and scale offsets | in progress (plan in dev log; img2pdf approved) |
+| 0.5.0 | Export and print | PNG, PDF at 300 DPI, print dialog, calibration page, margin and scale offsets | built and tested; paper test pending (user) |
 
 **Dependencies**
 Pillow, pytest, PySide6 (approved), img2pdf (approved).
 
 **Progress**
-In progress: 5 of 6 stages completed (0.0.1, 0.1.0, 0.2.0, 0.3.0, 0.4.0).
+In progress: 5 of 6 stages completed (0.0.1, 0.1.0, 0.2.0, 0.3.0, 0.4.0). The sixth, 0.5.0, is built and tested but not complete: the paper test (print the calibration page, then a form, and check on a real printer) has not been done.
 
 **Completion Criteria**
 - A scanned form plus several zones renders with each text inside its box.
@@ -154,7 +155,7 @@ Not started.
 |---|---|
 | Font licences (many handwriting fonts forbid redistribution) | Ship no third-party fonts. The fonts folder is git-ignored. |
 | Cursive fonts join letters; per-character drawing may break the joins | Test in 0.2.0; add a per-word mode if needed. |
-| Print scale and alignment | 0.5.0 calibration page. Work in real millimetres. |
+| Print scale and alignment | 0.5.0 calibration page and print adjustment are built; not yet checked on a real printer. Asking Windows for a printer can take about 50 s on a slow driver (measured). |
 | Fonts missing glyphs (accents, CJK) | Coverage check and fallback in 1.2.0. |
 | Slow re-render on big pages | Measured in 0.2.0: about 0.22 s per plain page; in 0.4.0 the demo form (template, four zones) takes about 0.8 to 0.9 s plus a 0.3 s wait. Debounce and a background thread are in place; if it feels slow, add a lower-resolution preview or a faster zone fit. |
 | Misuse on legal documents or signatures | Assumed use: personal, ordinary forms. |
