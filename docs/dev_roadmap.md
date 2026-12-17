@@ -93,7 +93,7 @@ Type text, choose a font and a template, see a handwritten-looking page, and pri
 
 | Version | Stage | Content | Progress |
 |---|---|---|---|
-| 0.0.1 | Setup | package layout, pyproject, venv, smoke tests | in progress (plan in dev log) |
+| 0.0.1 | Setup | package layout, pyproject, venv, smoke tests | completed |
 | 0.1.0 | Core renderer | font loading, word wrap (newlines, long words, CJK), A4 at 300 DPI, pagination, CLI | planned |
 | 0.2.0 | Natural look | seeded per-character variation, `--jitter`, `--seed` | planned |
 | 0.3.0 | Templates and zones | image template, multiply blend, zones, Project JSON | planned |
@@ -104,7 +104,7 @@ Type text, choose a font and a template, see a handwritten-looking page, and pri
 Pillow, pytest (approved). PySide6, img2pdf (approval needed).
 
 **Progress**
-In progress: 0 of 6 stages completed.
+In progress: 1 of 6 stages completed (0.0.1).
 
 **Completion Criteria**
 - A scanned form plus several zones renders with each text inside its box.

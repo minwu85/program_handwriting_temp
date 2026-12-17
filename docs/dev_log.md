@@ -4,7 +4,7 @@ Chinese mirror: [dev_log_CH.md](dev_log_CH.md). Both files carry the same versio
 
 Rules for this log: the plan is written BEFORE coding; the entry is updated AFTER testing; history is never deleted; entries are in order, oldest first.
 
-**Current state:** nothing built yet. 0.0.1 (project setup) is planned below and about to start. The overall plan is in [dev_roadmap.md](dev_roadmap.md).
+**Current state:** 0.0.1 (project setup) is done and tested: an empty project that installs and passes 3 smoke tests. No features yet. Next: 0.1.0 core renderer (not started). The overall plan is in [dev_roadmap.md](dev_roadmap.md).
 
 Workflow for every version: Inspect, Document, Plan, Implement, Test, Update docs, Review, Commit (Conventional Commits, user's own git identity), Push.
 
@@ -29,8 +29,12 @@ Workflow for every version: Inspect, Document, Plan, Implement, Test, Update doc
 **Problems**
 - Known before starting: an earlier draft of this project exists on disk. It has been moved to `_old_draft/` (git-ignored, not deleted) and is not used as the source of truth. Code is rebuilt version by version under the workflow above.
 
-**Solutions**
-- To be filled in after implementation and testing.
+**Solutions** (built and tested 2026-12-18)
+- Created every file listed in the plan, with no extras.
+- `pip install -e ".[dev]"` works. The package imports from the new `src/` folder and reports version 0.0.1.
+- 3 tests pass: version present, Pillow can make a page, and `core/` imports no GUI code.
+- The new commits use the user's own git identity (author and committer). The plan was pushed in its own commit before any code.
+- Limit: the guard test for `core/` only checks imports written as `import` statements. It will not catch a GUI import done dynamically. That is acceptable for now.
 
 **Next Steps**
-- 0.1.0: core renderer (font loading, word wrap, A4 pages at 300 DPI, command line).
+- 0.1.0: core renderer (font loading, word wrap, A4 pages at 300 DPI, command line). Its plan is written here before any code.
