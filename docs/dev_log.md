@@ -4,7 +4,7 @@ Chinese mirror: [dev_log_CH.md](dev_log_CH.md). Both files carry the same versio
 
 Rules for this log: the plan is written BEFORE coding; the entry is updated AFTER testing; history is never deleted; entries are in order, oldest first.
 
-**Current state:** 0.0.1 (project setup) is done and tested: an empty project that installs and passes 3 smoke tests. No features yet. 0.1.0 core renderer is done and tested: a command-line tool writes text onto an A4 page image in a chosen font (22 tests pass). Next: 0.2.0 natural look (not started). The overall plan is in [dev_roadmap.md](dev_roadmap.md).
+**Current state:** 0.0.1 (project setup) is done and tested: an empty project that installs and passes 3 smoke tests. No features yet. 0.1.0 core renderer is done and tested: a command-line tool writes text onto an A4 page image in a chosen font (22 tests pass). 0.2.0 natural look is in progress; its plan is below. The overall plan is in [dev_roadmap.md](dev_roadmap.md).
 
 Workflow for every version: Inspect, Document, Plan, Implement, Test, Update docs, Review, Commit (Conventional Commits, user's own git identity), Push.
 
@@ -82,3 +82,41 @@ Workflow for every version: Inspect, Document, Plan, Implement, Test, Update doc
 **Next Steps**
 - 0.2.0: natural handwriting look (seeded random variation per character). Plan it in this log and push the plan before coding.
 - Measure render speed during 0.2.0, since live preview in 0.4.0 depends on it.
+
+---
+
+## 0.2.0: Natural handwriting look (2026-12-18)
+
+**Plan**
+- Scope: make the text look hand-written by adding small, seeded, random differences to each character. No templates (0.3.0), no window (0.4.0). Stroke-level distortion is a separate, optional feature (1.3.0) and is not part of this version.
+- Effects (all small, all adjustable by one strength setting):
+  - character size: plus or minus 4%
+  - sideways move: plus or minus 3% of the font size
+  - up/down move: plus or minus 1.2% of the font size
+  - rotation: plus or minus 2 degrees
+  - ink opacity: from 100% down to 88%
+  - a slow up/down wave along each line: plus or minus 2% of the font size, about 25 font sizes long, with a random start on each line
+  - Numbers are bell-shaped and cut off at these limits. These are the limits at strength 1 and grow in a straight line with the strength (0 = none, 2 = double).
+- Method: each character is drawn on its own transparent layer, rotated around the start of its baseline, and pasted onto the page. A character's position comes from the width of the text before it, so kerning (spacing between letter pairs) is kept. Positions are rounded to whole pixels.
+- Repeatability: `render_pages(..., jitter=1.0, seed=0)`. The same text, font, settings and seed always give identical pixels; a different seed gives a different page. Random numbers are drawn for every character, spaces included, so changing one letter does not change the look of the letters after it.
+- Command line: new `--jitter` (0 = even, 1 = default, 2 = strong) and `--seed`. With no `--seed` a random one is chosen and printed, so a page you like can be reproduced. A negative jitter is an error.
+- `jitter=0` takes the old whole-line drawing path, so its output is byte-identical to 0.1.0.
+- Files:
+  - new: `src/handwriting_sim/core/jitter.py` (random numbers only, no drawing), `tests/test_jitter.py`
+  - changed: `src/handwriting_sim/core/render.py` (use the variation; new options), `tests/test_render.py`, `pyproject.toml` and `src/handwriting_sim/__init__.py` (version 0.2.0), `README.md`, the roadmap and both logs
+- New dependencies: none (Pillow and the standard library only).
+- Expected outcome: `python -m handwriting_sim.core.render "Hello" --font FILE --seed 7` writes a page that looks hand-written and can be reproduced.
+- Tests to add: same seed gives the same values and pages; different seeds differ; every value stays inside its limit at strength 0.5, 1 and 2; strength 0 changes nothing; `jitter=0` is byte-identical to plain drawing; text stays inside the margins within a tolerance (10% of the font size plus 5 px at strength 1, 20% plus 5 px at strength 2, because characters move); the command line repeats a page with the same seed and prints the seed; negative jitter is an error.
+- Checks by eye and by clock: look at jitter 0, 1 and 2 with two handwriting-style Windows fonts (used locally only), and measure the time for a short page and a full page.
+
+**Problems** (expected, to check)
+- Cursive fonts join letters. Drawing one character at a time could break the joins. If it looks bad, add a per-word mode and document it; if it looks fine, do not add it.
+- Rotating a small layer can blur its edges. Plan: leave spare room around each character and rotate with smooth resampling, then check by eye.
+- Speed is unknown. Per-character drawing is slower than per-line drawing. Measure it and record the numbers. If it is too slow for live preview, it must be fixed before 0.4.0.
+- At strong settings neighbouring letters may touch.
+
+**Solutions**
+- To be filled in after implementation and testing.
+
+**Next Steps**
+- 0.3.0: templates and zones (needs no new dependency).
