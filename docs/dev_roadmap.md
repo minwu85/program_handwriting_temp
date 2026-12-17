@@ -49,7 +49,7 @@ Rule: no new dependency without documenting it here and getting the user's appro
 | setuptools | building the package (build backend only) | 0.0.1 | approved with the plan below |
 | Pillow | drawing, images | 0.0.1 | approved with the plan below |
 | pytest | tests | 0.0.1 | approved with the plan below |
-| PySide6 | GUI window, zoom view, print dialog | 0.4.0 | **approval needed** |
+| PySide6 | GUI window, zoom view, print dialog | 0.4.0 | **approved by the user on 2026-12-18.** Installed as `PySide6-Essentials` (the same Qt for Python library without the optional extras, so a smaller download), as an optional `gui` extra so `core/` still works without it |
 | img2pdf | PDF export | 0.5.0 | **approval needed** |
 | pypdfium2 | PDF page as template | 1.2.0 | **approval needed** |
 | numpy, scipy | stroke-level jitter | 1.3.0 | **approval needed** (optional) |
@@ -67,7 +67,7 @@ program_handwriting_temp/
     restriction.md      # local only, in .gitignore
   src/handwriting_sim/
     core/               # NO GUI imports in here (enforced by a test)
-      fonts.py          # load fonts                          (0.1.0)
+      fonts.py          # load fonts; list fonts on the machine (0.1.0; listing 0.4.0)
       layout.py         # wrap text into lines                (0.1.0)
       render.py         # text -> page images, CLI            (0.1.0)
       jitter.py         # seeded random variation             (0.2.0)
@@ -75,7 +75,8 @@ program_handwriting_temp/
       compose.py        # Project -> page image, CLI          (0.3.0)
       export.py         # PNG, PDF, print                     (0.5.0)
     ui/                 # PySide6 code                         (0.4.0)
-      main_window.py  display_view.py  editor_panel.py  asset_manager.py
+      main_window.py  display_view.py  editor_panel.py  state.py  render_manager.py   (0.4.0)
+      asset_manager.py                                                              (1.1.0)
   assets/fonts/  assets/templates/  assets/presets/
   examples/             # small scripts to try the program     (0.3.0)
   tests/
@@ -99,11 +100,11 @@ Type text, choose a font and a template, see a handwritten-looking page, and pri
 | 0.1.0 | Core renderer | font loading, word wrap (newlines, long words, CJK), A4 at 300 DPI, pagination, CLI | completed |
 | 0.2.0 | Natural look | seeded per-character variation, `--jitter`, `--seed` | completed |
 | 0.3.0 | Templates and zones | image template, multiply blend, zones, Project JSON, `compose.py` added to the architecture | completed |
-| 0.4.0 | GUI | Display + Editor, drag-a-box zones, live re-render on a background thread; render speed fixed first | planned, needs PySide6 approval |
+| 0.4.0 | GUI | Display + Editor, drag-a-box zones, live re-render on a background thread; render speed fixed first | in progress (plan in dev log; PySide6 approved) |
 | 0.5.0 | Export and print | PNG, PDF at 300 DPI, print dialog, calibration page, margin and scale offsets | planned, needs img2pdf approval |
 
 **Dependencies**
-Pillow, pytest (approved). PySide6, img2pdf (approval needed).
+Pillow, pytest, PySide6 (approved). img2pdf (approval needed).
 
 **Progress**
 In progress: 4 of 6 stages completed (0.0.1, 0.1.0, 0.2.0, 0.3.0).

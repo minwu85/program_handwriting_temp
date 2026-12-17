@@ -4,7 +4,7 @@ Chinese mirror: [dev_log_CH.md](dev_log_CH.md). Both files carry the same versio
 
 Rules for this log: the plan is written BEFORE coding; the entry is updated AFTER testing; history is never deleted; entries are in order, oldest first.
 
-**Current state:** 0.0.1 (project setup) is done and tested: an empty project that installs and passes 3 smoke tests. No features yet. 0.1.0 core renderer is done and tested: a command-line tool writes text onto an A4 page image in a chosen font (22 tests pass). 0.2.0 is done and tested: pages now look hand-written, adjustable (`--jitter`) and repeatable (`--seed`); 41 tests pass. 0.3.0 is done and tested: a project file (template image plus zones) is rendered to a filled form, from the command line (101 tests pass). Next: 0.4.0 the window (needs PySide6 approval; not started). The overall plan is in [dev_roadmap.md](dev_roadmap.md).
+**Current state:** 0.0.1 (project setup) is done and tested: an empty project that installs and passes 3 smoke tests. No features yet. 0.1.0 core renderer is done and tested: a command-line tool writes text onto an A4 page image in a chosen font (22 tests pass). 0.2.0 is done and tested: pages now look hand-written, adjustable (`--jitter`) and repeatable (`--seed`); 41 tests pass. 0.3.0 is done and tested: a project file (template image plus zones) is rendered to a filled form, from the command line (101 tests pass). 0.4.0 the window (Display and Editor) is in progress; PySide6 is approved and the plan is below. The overall plan is in [dev_roadmap.md](dev_roadmap.md).
 
 Workflow for every version: Inspect, Document, Plan, Implement, Test, Update docs, Review, Commit (Conventional Commits, user's own git identity), Push.
 
@@ -178,3 +178,47 @@ Workflow for every version: Inspect, Document, Plan, Implement, Test, Update doc
 **Next Steps**
 - 0.4.0: the window (Display and Editor). Needs the user's approval of PySide6 first; ask before starting.
 - In 0.4.0, drawing boxes with the mouse replaces hand-editing zones; consider a zone padding setting then.
+
+---
+
+## 0.4.0: The window, Display and Editor (2026-12-18)
+
+**Plan**
+- Approval: the user approved the PySide6 dependency on 2026-12-18. It is installed as `PySide6-Essentials`, the same Qt for Python library without the optional extras (smaller download), and declared as an optional `gui` extra, so `core/` and the command-line tools still work without it.
+- Scope: a desktop window with the two main sections. **Display** shows the rendered page and lets the user draw, move and resize zone boxes on it. **Editor** is where everything else is changed: page and template, style and font, and each zone's name, box, text and style changes. The window uses the existing core (`render_project`, `Project`) and adds no drawing code of its own. Export and print are 0.5.0; undo and redo are 1.3.0; the asset manager is 1.1.0.
+- The rule that keeps the two sections apart: the Editor and the Display never talk to each other. Both talk to one `ProjectState` object. A change goes: widget, state, (checked, then) signal, other widgets and a new render. The state checks every change with `Project.validate()` and puts the old value back if it is invalid.
+- Display (what you can do):
+  - see the page; zoom with Ctrl + mouse wheel, plus Fit and 100% buttons; scroll with the wheel; pan by dragging with the middle button
+  - drag with the left button on an empty place to draw a new zone (at least 2 mm), click a zone to select it, drag it to move it, drag a corner to resize it
+  - zone boxes are an overlay and are not part of the page; a "Show zones" switch hides them; a zone whose text does not fit is drawn in red
+  - the status bar shows the pointer position in millimetres
+- Editor (right side, three tabs):
+  - **Page**: template image (browse, clear), page size (A4, A5, Letter or custom width and height in mm), DPI, seed (with a "new seed" button)
+  - **Style**: font (a list of fonts found on the machine plus "Browse for a font file…", and "built-in font"), size in points, line spacing, ink colour (colour picker), jitter strength
+  - **Zones**: the list of zones (add, delete) and, for the selected one: name, x, y, width, height, vertical alignment, the text (a multi-line box), and an optional override for each style field
+- Rendering: a short wait (300 ms) after the last change, then one background worker renders the page; the newest request wins; if the render fails, the last good page stays and the message is shown above the Display. The preview uses the project's own DPI, so it is exactly what an export would give.
+- File menu: New from template image, Open, Save, Save As, Export PNG, Quit. Unsaved changes are asked about before they are lost. Template and font paths inside the project's folder are saved as relative paths, so a project folder can be moved. "New from template image" picks the page size (A4, A5 or Letter) that matches the image's shape; if none matches it uses width 210 mm and the height that fits the image, and the user can change it.
+- Fonts: new function `find_fonts()` in `core/fonts.py` lists `.ttf`, `.otf` and `.ttc` files from the project's `assets/fonts` folder and the system font folders (Windows first; the common macOS and Linux folders are included but untested). The list shows file names.
+- Start: `python -m handwriting_sim` (a friendly message if PySide6 is not installed).
+- Files:
+  - new: `src/handwriting_sim/__main__.py`; in `src/handwriting_sim/ui/`: `state.py`, `render_manager.py`, `display_view.py`, `editor_panel.py`, `main_window.py`; tests `tests/test_fonts.py` and `tests/ui/` (`conftest.py`, `test_state.py`, `test_render_manager.py`, `test_display_view.py`, `test_editor_panel.py`, `test_main_window.py`)
+  - changed: `src/handwriting_sim/core/fonts.py` (add `find_fonts`), `pyproject.toml` (version 0.4.0, `gui` extra, PySide6 in the `dev` extra), `src/handwriting_sim/__init__.py` (version), `README.md`, the roadmap and both logs
+- New dependencies: PySide6 only (approved). No `pytest-qt`: the window is tested with Qt's own `QTest` helpers, using Qt's "offscreen" platform so no window is shown. The window tests are skipped automatically if PySide6 is not installed, and `core/` must still not import any GUI code (the existing test checks this).
+- Expected outcome: `python -m handwriting_sim` opens the window. The user can open the demo project (or start from a template image), draw zones with the mouse, type text, pick a font, change the style, watch the page update, save the project and export a PNG.
+- Tests to add: font listing (extensions, sorting, missing folders, no duplicates); the state (every change is checked and an invalid one is undone and reported; add, delete, rename and move zones; unique names; select; new from template picks the right page size; save and load round trip with relative paths; unsaved-change flag); the render manager (a render finishes with the right image size, a burst of changes gives one render of the newest state, a failing render keeps the last image and reports the error); the Display (zone boxes appear in the right place for the page size; simulated mouse drag draws a zone in millimetres; moving and resizing report the new box; clicking selects; red for overflow; zooming); the Editor (it shows the selected zone's values; editing a field changes the state; a value the state rejects snaps back; the font list works); the main window (opens a project, shows the page, a typed text appears in the next render, save and export write files, closing with unsaved changes asks).
+- Checks by eye and by running: save screenshots of the window (the offscreen window can be captured) with the demo project and look at them; start the real window once on this machine and confirm it opens and stays up; measure how long a change takes to appear.
+
+**Problems** (expected, to check)
+- Mouse interaction (drawing, moving, resizing) is the riskiest part. Simulated mouse events in tests will show most mistakes, but a real person's use cannot be fully tested here; anything found is recorded and fixed.
+- Small zones are hard to grab; the grab area of a corner must stay the same size on screen when zoomed.
+- Rendering the whole page (about 0.2 to 0.5 s) after each change is fine with a background worker, but long texts on slow machines may feel laggy. A "Rendering…" indicator shows what is happening.
+- Tested on Windows only. The offscreen test platform is not a real screen, so a real window is also started once.
+- Font names in the list are file names, not font family names.
+- No undo and redo yet (1.3.0): a wrong move has to be fixed by hand.
+- The PySide6 download is large (hundreds of MB even for the Essentials part).
+
+**Solutions**
+- To be filled in after implementation and testing.
+
+**Next Steps**
+- 0.5.0: export and print (PNG, PDF at 300 DPI, print dialog, calibration page, margin and scale offsets). Needs the user's approval of `img2pdf` for PDF export; ask before starting.
