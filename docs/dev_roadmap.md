@@ -72,10 +72,12 @@ program_handwriting_temp/
       render.py         # text -> page images, CLI            (0.1.0)
       jitter.py         # seeded random variation             (0.2.0)
       project.py        # Project, Zone, Style, JSON          (0.3.0)
+      compose.py        # Project -> page image, CLI          (0.3.0)
       export.py         # PNG, PDF, print                     (0.5.0)
     ui/                 # PySide6 code                         (0.4.0)
       main_window.py  display_view.py  editor_panel.py  asset_manager.py
   assets/fonts/  assets/templates/  assets/presets/
+  examples/             # small scripts to try the program     (0.3.0)
   tests/
 ```
 
@@ -96,7 +98,7 @@ Type text, choose a font and a template, see a handwritten-looking page, and pri
 | 0.0.1 | Setup | package layout, pyproject, venv, smoke tests | completed |
 | 0.1.0 | Core renderer | font loading, word wrap (newlines, long words, CJK), A4 at 300 DPI, pagination, CLI | completed |
 | 0.2.0 | Natural look | seeded per-character variation, `--jitter`, `--seed` | completed |
-| 0.3.0 | Templates and zones | image template, multiply blend, zones, Project JSON | planned |
+| 0.3.0 | Templates and zones | image template, multiply blend, zones, Project JSON, `compose.py` added to the architecture | in progress (plan in dev log) |
 | 0.4.0 | GUI | Display + Editor, drag-a-box zones, live re-render on a background thread; render speed fixed first | planned, needs PySide6 approval |
 | 0.5.0 | Export and print | PNG, PDF at 300 DPI, print dialog, calibration page, margin and scale offsets | planned, needs img2pdf approval |
 

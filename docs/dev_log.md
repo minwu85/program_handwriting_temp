@@ -4,7 +4,7 @@ Chinese mirror: [dev_log_CH.md](dev_log_CH.md). Both files carry the same versio
 
 Rules for this log: the plan is written BEFORE coding; the entry is updated AFTER testing; history is never deleted; entries are in order, oldest first.
 
-**Current state:** 0.0.1 (project setup) is done and tested: an empty project that installs and passes 3 smoke tests. No features yet. 0.1.0 core renderer is done and tested: a command-line tool writes text onto an A4 page image in a chosen font (22 tests pass). 0.2.0 is done and tested: pages now look hand-written, adjustable (`--jitter`) and repeatable (`--seed`); 41 tests pass. Next: 0.3.0 templates and zones (not started). The overall plan is in [dev_roadmap.md](dev_roadmap.md).
+**Current state:** 0.0.1 (project setup) is done and tested: an empty project that installs and passes 3 smoke tests. No features yet. 0.1.0 core renderer is done and tested: a command-line tool writes text onto an A4 page image in a chosen font (22 tests pass). 0.2.0 is done and tested: pages now look hand-written, adjustable (`--jitter`) and repeatable (`--seed`); 41 tests pass. 0.3.0 templates and zones is in progress; its plan is below. The overall plan is in [dev_roadmap.md](dev_roadmap.md).
 
 Workflow for every version: Inspect, Document, Plan, Implement, Test, Update docs, Review, Commit (Conventional Commits, user's own git identity), Push.
 
@@ -127,3 +127,43 @@ Workflow for every version: Inspect, Document, Plan, Implement, Test, Update doc
 **Next Steps**
 - 0.3.0: templates and zones (needs no new dependency). Plan it in this log and push the plan before coding.
 - Before 0.4.0: ask the user to approve PySide6.
+
+---
+
+## 0.3.0: Templates and zones (2026-12-18)
+
+**Plan**
+- Scope: put handwritten text into the boxes of a template (a form or paper image), and save and load that setup as a project file. No window yet (0.4.0): a project is a JSON file edited by hand, and a command-line tool renders it.
+- Concepts:
+  - **Project**: page size in millimetres (default A4, 210 x 297), DPI (default 300), an optional template image, a seed, a default style, and a list of zones.
+  - **Style**: font file (empty = built-in font), size in points, line spacing, ink colour, jitter strength.
+  - **Zone**: a named rectangle on the page (x, y, width, height in millimetres) with its text, an optional vertical alignment (`top` or `middle`), an optional style override (only the fields it changes) and an optional seed.
+- Rendering rules:
+  - The template image is scaled to the page size. If its shape differs from the page by more than 2%, that is an error that says to set the page size to match, because stretching a form would misalign the boxes.
+  - Text is drawn on a white layer and then multiplied with the template, so a form's printed lines and boxes stay visible and dark under the ink. With no template the page is plain white.
+  - Each zone wraps its text to the zone width. A line is drawn only if it fits inside the zone height (the last line needs only the font size, not the full line spacing). Lines that do not fit are not drawn and the zone's name is reported as overflowing.
+  - Each zone has its own random seed (the project seed plus the zone's position in the list, unless the zone sets one), so changing one zone never changes how the others look.
+- Project file (JSON, version 1): page, template, seed, style and zones. Relative paths (template, font) are resolved against the folder of the project file, so a project folder can be moved. Unknown keys, wrong types, unknown version, duplicate zone names, zones outside the page, and sizes of zero or less all give a clear error.
+- Command line: `python -m handwriting_sim.core.compose project.json --out page.png`. Overflow warnings go to stderr; a bad project gives a message and exit code 1.
+- Refactor: the drawing steps in `core/render.py` (line drawing, font cache) become reusable functions. The 0.2.0 output must stay byte-identical. Before changing anything, fingerprints of three existing outputs were saved and will be compared afterwards.
+- Files:
+  - new: `src/handwriting_sim/core/project.py` (Project, Zone, Style, JSON load and save, checks), `src/handwriting_sim/core/compose.py` (project to page image, command line), `examples/make_demo.py` (draws a fake form and a project file so the feature can be tried), `tests/test_project.py`, `tests/test_compose.py`
+  - changed: `src/handwriting_sim/core/render.py` (refactor only), `pyproject.toml` and `src/handwriting_sim/__init__.py` (version 0.3.0), `README.md`, the roadmap and both logs
+  - architecture change (documented here and in the roadmap): the plan listed only `project.py`; `compose.py` is added because turning a project into an image is a different job from describing one, and `render.py` should stay about text.
+- New dependencies: none.
+- Expected outcome: the demo script makes a fake form and a project file; the command line renders them; each text lands inside its box, the form's lines stay visible, and the same project always gives the same page.
+- Tests to add: project round trip through JSON; relative paths; every error case above; text lands inside its zone and nowhere else; multiply never makes a pixel lighter than the template; overflow is reported and nothing is drawn below the zone; middle alignment centres a line; changing one zone leaves another zone's pixels unchanged; same project gives identical bytes; shape mismatch and missing template are errors; no template gives a white page of the right size; command line success, warning and error.
+- Checks: all 41 existing tests still pass; the three saved fingerprints match; one look by eye at the demo form.
+
+**Problems** (expected, to check)
+- Zones are defined in millimetres by hand-editing JSON until the window arrives (0.4.0), which is slow and error-prone. Clear error messages are the mitigation; drawing boxes with the mouse is the real fix.
+- No automatic shrinking: text that does not fit is cut, not scaled down.
+- Text is left-aligned only (vertical alignment is the only new option).
+- Multiplying with a coloured template tints the ink, which is how ink on coloured paper behaves.
+- A scan with a different shape from the page cannot be used until the page size is set to match.
+
+**Solutions**
+- To be filled in after implementation and testing.
+
+**Next Steps**
+- 0.4.0: the window (Display and Editor). Needs the user's approval of PySide6 first; ask before starting.
