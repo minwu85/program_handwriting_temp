@@ -4,7 +4,7 @@ Chinese mirror: [dev_log_CH.md](dev_log_CH.md). Both files carry the same versio
 
 Rules for this log: the plan is written BEFORE coding; the entry is updated AFTER testing; history is never deleted; entries are in order, oldest first.
 
-**Current state:** 0.0.1 (project setup) is done and tested: an empty project that installs and passes 3 smoke tests. No features yet. 0.1.0 core renderer is in progress; its plan is below. The overall plan is in [dev_roadmap.md](dev_roadmap.md).
+**Current state:** 0.0.1 (project setup) is done and tested: an empty project that installs and passes 3 smoke tests. No features yet. 0.1.0 core renderer is done and tested: a command-line tool writes text onto an A4 page image in a chosen font (22 tests pass). Next: 0.2.0 natural look (not started). The overall plan is in [dev_roadmap.md](dev_roadmap.md).
 
 Workflow for every version: Inspect, Document, Plan, Implement, Test, Update docs, Review, Commit (Conventional Commits, user's own git identity), Push.
 
@@ -68,8 +68,17 @@ Workflow for every version: Inspect, Document, Plan, Implement, Test, Update doc
 - Limits by design: text is plain left-aligned; no hyphenation (a very long word is cut at any character); no paragraph indent.
 - The built-in Pillow font is only a fallback and does not look like handwriting.
 
-**Solutions**
-- To be filled in after implementation and testing.
+**Solutions** (built and tested 2026-12-18)
+- Built exactly the files in the plan: `core/fonts.py`, `core/layout.py`, `core/render.py`, `tests/test_layout.py`, `tests/test_render.py`. Version is now 0.1.0. No new dependencies.
+- 22 tests pass (3 from 0.0.1, 19 new). They cover every case listed in the plan.
+- Command line checked by running it: it wrote a 2480 x 3508 PNG at 300 DPI. A missing font and oversized margins both print a clear message and exit with code 1.
+- Visual check, once, by eye with Segoe Script (a Windows font, used locally only): the font loads, lines wrap inside the margins and the text sits at the expected size. As expected, it looks even and typed, not hand-written yet.
+- Identity: the plan was pushed first in its own commit; every commit is under the user's own git identity.
+
+**Remaining limits** (by design, carried forward)
+- Plain left-aligned text; no hyphenation (a very long word is cut at any character); no paragraph indent.
+- Tests check ink, size and margins, not appearance.
 
 **Next Steps**
-- 0.2.0: natural handwriting look (seeded random variation per character).
+- 0.2.0: natural handwriting look (seeded random variation per character). Plan it in this log and push the plan before coding.
+- Measure render speed during 0.2.0, since live preview in 0.4.0 depends on it.
