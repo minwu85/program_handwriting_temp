@@ -100,14 +100,14 @@ Type text, choose a font and a template, see a handwritten-looking page, and pri
 | 0.1.0 | Core renderer | font loading, word wrap (newlines, long words, CJK), A4 at 300 DPI, pagination, CLI | completed |
 | 0.2.0 | Natural look | seeded per-character variation, `--jitter`, `--seed` | completed |
 | 0.3.0 | Templates and zones | image template, multiply blend, zones, Project JSON, `compose.py` added to the architecture | completed |
-| 0.4.0 | GUI | Display + Editor, drag-a-box zones, live re-render on a background thread; render speed fixed first | in progress (plan in dev log; PySide6 approved) |
+| 0.4.0 | GUI | Display + Editor, drag-a-box zones, live re-render on a background thread; render speed fixed first | completed (a change shows after about 1.1 s on the demo page) |
 | 0.5.0 | Export and print | PNG, PDF at 300 DPI, print dialog, calibration page, margin and scale offsets | planned, needs img2pdf approval |
 
 **Dependencies**
 Pillow, pytest, PySide6 (approved). img2pdf (approval needed).
 
 **Progress**
-In progress: 4 of 6 stages completed (0.0.1, 0.1.0, 0.2.0, 0.3.0).
+In progress: 5 of 6 stages completed (0.0.1, 0.1.0, 0.2.0, 0.3.0, 0.4.0).
 
 **Completion Criteria**
 - A scanned form plus several zones renders with each text inside its box.
@@ -156,7 +156,7 @@ Not started.
 | Cursive fonts join letters; per-character drawing may break the joins | Test in 0.2.0; add a per-word mode if needed. |
 | Print scale and alignment | 0.5.0 calibration page. Work in real millimetres. |
 | Fonts missing glyphs (accents, CJK) | Coverage check and fallback in 1.2.0. |
-| Slow re-render on big pages | Measured in 0.2.0: about 0.22 s per full page. Use debounce and a background thread in 0.4.0; speed up further only if the window feels slow. |
+| Slow re-render on big pages | Measured in 0.2.0: about 0.22 s per plain page; in 0.4.0 the demo form (template, four zones) takes about 0.8 to 0.9 s plus a 0.3 s wait. Debounce and a background thread are in place; if it feels slow, add a lower-resolution preview or a faster zone fit. |
 | Misuse on legal documents or signatures | Assumed use: personal, ordinary forms. |
 | Scope creep | New ideas go to "Later". |
 

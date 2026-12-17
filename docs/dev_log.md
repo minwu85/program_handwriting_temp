@@ -4,7 +4,7 @@ Chinese mirror: [dev_log_CH.md](dev_log_CH.md). Both files carry the same versio
 
 Rules for this log: the plan is written BEFORE coding; the entry is updated AFTER testing; history is never deleted; entries are in order, oldest first.
 
-**Current state:** 0.0.1 (project setup) is done and tested: an empty project that installs and passes 3 smoke tests. No features yet. 0.1.0 core renderer is done and tested: a command-line tool writes text onto an A4 page image in a chosen font (22 tests pass). 0.2.0 is done and tested: pages now look hand-written, adjustable (`--jitter`) and repeatable (`--seed`); 41 tests pass. 0.3.0 is done and tested: a project file (template image plus zones) is rendered to a filled form, from the command line (101 tests pass). 0.4.0 the window (Display and Editor) is in progress; PySide6 is approved and the plan is below. The overall plan is in [dev_roadmap.md](dev_roadmap.md).
+**Current state:** 0.0.1 (project setup) is done and tested: an empty project that installs and passes 3 smoke tests. No features yet. 0.1.0 core renderer is done and tested: a command-line tool writes text onto an A4 page image in a chosen font (22 tests pass). 0.2.0 is done and tested: pages now look hand-written, adjustable (`--jitter`) and repeatable (`--seed`); 41 tests pass. 0.3.0 is done and tested: a project file (template image plus zones) is rendered to a filled form, from the command line (101 tests pass). 0.4.0 is done and tested: the window (Display and Editor) opens with `python -m handwriting_sim`; 220 tests pass. The overall plan is in [dev_roadmap.md](dev_roadmap.md).
 
 Workflow for every version: Inspect, Document, Plan, Implement, Test, Update docs, Review, Commit (Conventional Commits, user's own git identity), Push.
 
@@ -217,8 +217,20 @@ Workflow for every version: Inspect, Document, Plan, Implement, Test, Update doc
 - No undo and redo yet (1.3.0): a wrong move has to be fixed by hand.
 - The PySide6 download is large (hundreds of MB even for the Essentials part).
 
-**Solutions**
-- To be filled in after implementation and testing.
+**Solutions** (built and tested 2026-12-18)
+- Built as planned: `ProjectState` (`ui/state.py`), `RenderManager` (`ui/render_manager.py`), the Display (`ui/display_view.py`), the Editor (`ui/editor_panel.py`), the window (`ui/main_window.py`) and `python -m handwriting_sim [project.json]`. `find_fonts()` was added to `core/fonts.py`. 220 tests pass (110 before the window: the 101 from 0.3.0 plus 9 for fonts; 110 new for the window). `core/` still imports no GUI code.
+- Checked by running: an offscreen scenario opened the demo project, drew a zone with simulated mouse events, typed text into it and re-rendered. The window was also started for real once (`python -m handwriting_sim output/demo/project.json`): it stayed up for 6 seconds and was then stopped by its process id.
+- Checked by eye: offscreen screenshots of the window with the demo project (Display on the left, Editor on the right, selected zone in orange, text boxes and style rows filled in correctly).
+- Speed (measured, demo page: A4, 300 DPI, template, four zones, jitter 1): a style or text change is on screen after about 1.1 to 1.2 s. That is the 0.3 s wait plus about 0.8 to 0.9 s to render and convert the page. This is slower than the 0.22 s per page measured in 0.2.0 on a plain page, because the template and zone fitting add work. The window stays responsive and shows "Rendering…". If it feels slow in real use, the fix is a lower-resolution preview or a faster zone fit; neither is done.
+- Decisions made while building:
+  - Zone names are drawn above their box (not inside it): the first screenshot showed the names overlapping the handwritten text. Fixed and looked at again.
+  - A4 and A5 have exactly the same shape, so a scanned A5 form cannot be told from A4 by its pixels. "New from template image" assumes A4 in that case; the Page tab lets the user pick A5. Recorded in a test.
+  - "Show zones" is Ctrl+L, because Ctrl+Z is kept free for undo (1.3.0).
+- Problems found and fixed while testing:
+  - When the state refused a change (for example a page size that would push a zone off the page), the box kept the refused number while the project kept the old one. The Page tab now shows the real value again after a refusal. Found by writing the test with the correct expectation.
+  - A test that pretended PySide6 was missing started the real window and hung, because already-loaded PySide6 submodules were still importable. Fixed by blocking every PySide6 module in that test. The hung process was stopped by its task id.
+  - The first offscreen screenshot showed boxes instead of letters. That is the offscreen test platform having no fonts, not a program fault; a screenshot with a font set looked right.
+- Not verified: use by a real person with a real mouse (only simulated events were tested); macOS and Linux; high-DPI screens; font names in the list are file names, not family names; very long texts were not timed.
 
 **Next Steps**
 - 0.5.0: export and print (PNG, PDF at 300 DPI, print dialog, calibration page, margin and scale offsets). Needs the user's approval of `img2pdf` for PDF export; ask before starting.

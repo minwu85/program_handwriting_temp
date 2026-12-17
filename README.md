@@ -17,7 +17,7 @@ A small Python program that turns typed text into a page that looks handwritten,
 
 ## Status
 
-Version 0.3.0, early development. Command-line tools write text onto an A4 page image (300 DPI) in a font you choose, with small random differences in every letter so it looks hand-written. You can also fill the boxes of a form image. The Display/Editor window and printing come in later versions.
+Version 0.4.0, early development. A window (Display on the left, Editor on the right) lets you open or create a form project, draw boxes (zones) on it with the mouse, type text into each, choose a font and style, and watch the handwritten page update. Command-line tools do the same without the window. Export to PDF and printing come in later versions (0.5.0); for now the window exports a PNG.
 
 Try it (Windows, PowerShell):
 
@@ -25,6 +25,15 @@ Try it (Windows, PowerShell):
 py -3.13 -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
+python examples/make_demo.py --font C:\Windows\Fonts\Inkfree.ttf
+python -m handwriting_sim output\demo\project.json
+```
+
+The window needs PySide6 (installed by `.[dev]`, or by `.[gui]` alone). In it: drag on the page to draw a zone, drag a zone to move it, drag its corner to resize it, Ctrl + mouse wheel to zoom, middle button to pan. A zone drawn in red means its text does not fit. File menu: New from template image, Open, Save, Save As, Export PNG. Pages update about a second after each change.
+
+The command-line tools:
+
+```powershell
 python -m handwriting_sim.core.render "Hello" --font C:\Windows\Fonts\segoesc.ttf --seed 7 --out output\hello.png
 ```
 
