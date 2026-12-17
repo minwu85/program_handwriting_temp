@@ -1,0 +1,168 @@
+# Dev Roadmap: Handwriting Simulator (Python)
+
+Workflow rules live in `docs/restriction.md` (local only, never pushed). They win over this file.
+Progress is recorded per version in [dev_log.md](dev_log.md) (English) and [dev_log_CH.md](dev_log_CH.md) (Chinese).
+
+Any change to scope, architecture or dependencies is written here first.
+
+## 1. Goal
+
+Type text, pick any installed or imported font, choose a template (a form or paper image), and get a page that looks handwritten. Preview it, then print it.
+
+Practical scope: a local desktop app. No server, no accounts, no login, no GPU, no ML.
+
+## 2. Two main sections
+
+| Section | Job |
+|---|---|
+| **Display** | Shows the rendered page (zoom, page flip) and handles Export and Print. Read-only. |
+| **Editor** | Where the user changes things: text, font, size, ink colour, jitter, template, text zones. |
+
+Rule: the Editor changes a `Project` object. The Display only renders that object. They never talk to each other directly.
+
+*Assumption: "display" means the preview and print view; "edited" means the settings and content editor.*
+
+## 3. Reference (ideas only, no copied code)
+
+[Handwriting-simulator](https://github.com/bamboostrip/Handwriting-simulator) (Python/PyQt6).
+
+| Idea we take | Our way | Version |
+|---|---|---|
+| `core/` free of GUI code, plus a command-line mode | Same split, enforced by a test | 0.0.1 |
+| Per-character random changes (size, offset, rotation) | Pillow only | 0.2.0 |
+| Seed for repeatable output | `random.Random(seed)` | 0.2.0 |
+| Boxes drawn on a template, each with its own text | Zones | 0.3.0 |
+| Preview beside a controls panel, live re-render | Display and Editor | 0.4.0 |
+| Presets saved as JSON | JSON presets | 1.1.0 |
+| PDF page as background (pypdfium2) | Same library | 1.2.0 |
+| Stroke-level jitter | Optional | 1.3.0 |
+
+Skipped: handright backend, docx and Word table import, typo and strike-out simulation, auto-update, dark mode, mixed printed and handwritten text (see "Later").
+
+## 4. Dependencies and approval
+
+Rule: no new dependency without documenting it here and getting the user's approval.
+
+| Package | Needed for | Version | Status |
+|---|---|---|---|
+| Python 3.11+ (3.13 used) | everything | 0.0.1 | in use |
+| setuptools | building the package (build backend only) | 0.0.1 | approved with the plan below |
+| Pillow | drawing, images | 0.0.1 | approved with the plan below |
+| pytest | tests | 0.0.1 | approved with the plan below |
+| PySide6 | GUI window, zoom view, print dialog | 0.4.0 | **approval needed** |
+| img2pdf | PDF export | 0.5.0 | **approval needed** |
+| pypdfium2 | PDF page as template | 1.2.0 | **approval needed** |
+| numpy, scipy | stroke-level jitter | 1.3.0 | **approval needed** (optional) |
+| PyInstaller | Windows package | 2.0.0 | **approval needed** |
+
+"Approved with the plan below" means the user said to start building from this plan. Environment: venv + pip.
+
+## 5. Architecture
+
+```
+program_handwriting_temp/
+  README.md  LICENSE  pyproject.toml
+  docs/
+    dev_roadmap.md  dev_log.md  dev_log_CH.md
+    restriction.md      # local only, in .gitignore
+  src/handwriting_sim/
+    core/               # NO GUI imports in here (enforced by a test)
+      fonts.py          # load fonts                          (0.1.0)
+      layout.py         # wrap text into lines                (0.1.0)
+      render.py         # text -> page images, CLI            (0.1.0)
+      jitter.py         # seeded random variation             (0.2.0)
+      project.py        # Project, Zone, Style, JSON          (0.3.0)
+      export.py         # PNG, PDF, print                     (0.5.0)
+    ui/                 # PySide6 code                         (0.4.0)
+      main_window.py  display_view.py  editor_panel.py  asset_manager.py
+  assets/fonts/  assets/templates/  assets/presets/
+  tests/
+```
+
+Data flow: Editor -> `Project` -> `core.render` -> page images -> Display, Export, Print.
+
+## 6. Milestone 1.0.0: First usable program
+
+**Objectives**
+Type text, choose a font and a template, see a handwritten-looking page, and print it so it lines up with a real form.
+
+**Architecture**
+`core/` (fonts, layout, jitter, render, project, export) plus `ui/` (Display and Editor). See section 5.
+
+**Features and versions**
+
+| Version | Stage | Content | Progress |
+|---|---|---|---|
+| 0.0.1 | Setup | package layout, pyproject, venv, smoke tests | in progress (plan in dev log) |
+| 0.1.0 | Core renderer | font loading, word wrap (newlines, long words, CJK), A4 at 300 DPI, pagination, CLI | planned |
+| 0.2.0 | Natural look | seeded per-character variation, `--jitter`, `--seed` | planned |
+| 0.3.0 | Templates and zones | image template, multiply blend, zones, Project JSON | planned |
+| 0.4.0 | GUI | Display + Editor, drag-a-box zones, live re-render on a background thread; render speed fixed first | planned, needs PySide6 approval |
+| 0.5.0 | Export and print | PNG, PDF at 300 DPI, print dialog, calibration page, margin and scale offsets | planned, needs img2pdf approval |
+
+**Dependencies**
+Pillow, pytest (approved). PySide6, img2pdf (approval needed).
+
+**Progress**
+In progress: 0 of 6 stages completed.
+
+**Completion Criteria**
+- A scanned form plus several zones renders with each text inside its box.
+- Same seed gives the same page; different seeds look different but believable.
+- A printed form's text lands inside the printed boxes, checked on paper.
+- All tests pass; docs and logs are up to date; pushed.
+
+## 7. Milestone 2.0.0: Manage and polish
+
+**Objectives**
+Let a new user add their own fonts and templates without touching files, and distribute the program.
+
+**Architecture**
+Adds `ui/asset_manager.py`, plus preset and font-fallback code in `core/`.
+
+**Features and versions**
+
+| Version | Content | Progress |
+|---|---|---|
+| 1.1.0 | Asset manager (add, rename, delete fonts, templates, presets); style presets as JSON | planned |
+| 1.2.0 | Font glyph coverage warning and per-character fallback; PDF page as template; multi-page | planned, needs pypdfium2 approval |
+| 1.3.0 | Optional: stroke-level jitter, paper texture, undo and redo | planned, needs numpy and scipy approval |
+| 2.0.0 | Windows package and short usage guide | planned, needs PyInstaller approval |
+
+**Dependencies**
+pypdfium2, numpy, scipy, PyInstaller (all approval needed).
+
+**Progress**
+Not started.
+
+**Completion Criteria**
+- A new user adds a font and a template from the window and prints.
+- The package runs on a machine with no Python installed.
+
+## 8. Testing approach
+- `core/` gets unit tests: wrapping, seeded determinism, project JSON round-trip.
+- Rendering: compare seeded output with a stored reference image, small tolerance.
+- GUI: manual checklist per version.
+- Nothing is called "working" until it has been tested.
+
+## 9. Risks and decisions
+
+| Risk | Plan |
+|---|---|
+| Font licences (many handwriting fonts forbid redistribution) | Ship no third-party fonts. The fonts folder is git-ignored. |
+| Cursive fonts join letters; per-character drawing may break the joins | Test in 0.2.0; add a per-word mode if needed. |
+| Print scale and alignment | 0.5.0 calibration page. Work in real millimetres. |
+| Fonts missing glyphs (accents, CJK) | Coverage check and fallback in 1.2.0. |
+| Slow re-render on big pages | Measure in 0.2.0; fix before live preview in 0.4.0 (debounce, background thread, render only what is visible). |
+| Misuse on legal documents or signatures | Assumed use: personal, ordinary forms. |
+| Scope creep | New ideas go to "Later". |
+
+## 10. Open questions
+1. Template format priority: image first (assumed), or PDF forms first?
+2. Scripts needed: English only, or also accented or CJK text?
+3. Windows only (assumed), or also macOS and Linux?
+
+## Later
+- docx and Markdown import, formulas.
+- Mixed handwritten and printed text on one page.
+- Typo and strike-out simulation.

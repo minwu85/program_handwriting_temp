@@ -1,0 +1,20 @@
+# Local only - never push
+restriction.md
+_old_draft/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+
+# Generated output
+output/
+
+# User fonts: licences vary, never commit
+assets/fonts/*
+!assets/fonts/.gitkeep
