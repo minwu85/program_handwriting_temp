@@ -50,7 +50,7 @@ Rule: no new dependency without documenting it here and getting the user's appro
 | Pillow | drawing, images | 0.0.1 | approved with the plan below |
 | pytest | tests | 0.0.1 | approved with the plan below |
 | PySide6 | GUI window, zoom view, print dialog | 0.4.0 | **approved by the user on 2026-12-18.** Installed as `PySide6-Essentials` (the same Qt for Python library without the optional extras, so a smaller download), as an optional `gui` extra so `core/` still works without it |
-| img2pdf | PDF export | 0.5.0 | **approval needed** |
+| img2pdf | PDF export | 0.5.0 | **approved by the user on 2026-12-18.** Optional `pdf` extra, imported only when a PDF is made |
 | pypdfium2 | PDF page as template | 1.2.0 | **approval needed** |
 | numpy, scipy | stroke-level jitter | 1.3.0 | **approval needed** (optional) |
 | PyInstaller | Windows package | 2.0.0 | **approval needed** |
@@ -101,10 +101,10 @@ Type text, choose a font and a template, see a handwritten-looking page, and pri
 | 0.2.0 | Natural look | seeded per-character variation, `--jitter`, `--seed` | completed |
 | 0.3.0 | Templates and zones | image template, multiply blend, zones, Project JSON, `compose.py` added to the architecture | completed |
 | 0.4.0 | GUI | Display + Editor, drag-a-box zones, live re-render on a background thread; render speed fixed first | completed (a change shows after about 1.1 s on the demo page) |
-| 0.5.0 | Export and print | PNG, PDF at 300 DPI, print dialog, calibration page, margin and scale offsets | planned, needs img2pdf approval |
+| 0.5.0 | Export and print | PNG, PDF at 300 DPI, print dialog, calibration page, margin and scale offsets | in progress (plan in dev log; img2pdf approved) |
 
 **Dependencies**
-Pillow, pytest, PySide6 (approved). img2pdf (approval needed).
+Pillow, pytest, PySide6 (approved), img2pdf (approved).
 
 **Progress**
 In progress: 5 of 6 stages completed (0.0.1, 0.1.0, 0.2.0, 0.3.0, 0.4.0).

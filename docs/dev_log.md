@@ -4,7 +4,7 @@ Chinese mirror: [dev_log_CH.md](dev_log_CH.md). Both files carry the same versio
 
 Rules for this log: the plan is written BEFORE coding; the entry is updated AFTER testing; history is never deleted; entries are in order, oldest first.
 
-**Current state:** 0.0.1 (project setup) is done and tested: an empty project that installs and passes 3 smoke tests. No features yet. 0.1.0 core renderer is done and tested: a command-line tool writes text onto an A4 page image in a chosen font (22 tests pass). 0.2.0 is done and tested: pages now look hand-written, adjustable (`--jitter`) and repeatable (`--seed`); 41 tests pass. 0.3.0 is done and tested: a project file (template image plus zones) is rendered to a filled form, from the command line (101 tests pass). 0.4.0 is done and tested: the window (Display and Editor) opens with `python -m handwriting_sim`; 220 tests pass. The overall plan is in [dev_roadmap.md](dev_roadmap.md).
+**Current state:** 0.0.1 (project setup) is done and tested: an empty project that installs and passes 3 smoke tests. No features yet. 0.1.0 core renderer is done and tested: a command-line tool writes text onto an A4 page image in a chosen font (22 tests pass). 0.2.0 is done and tested: pages now look hand-written, adjustable (`--jitter`) and repeatable (`--seed`); 41 tests pass. 0.3.0 is done and tested: a project file (template image plus zones) is rendered to a filled form, from the command line (101 tests pass). 0.4.0 is done and tested: the window (Display and Editor) opens with `python -m handwriting_sim`; 220 tests pass. 0.5.0 export and print is in progress; img2pdf is approved and the plan is below. The overall plan is in [dev_roadmap.md](dev_roadmap.md).
 
 Workflow for every version: Inspect, Document, Plan, Implement, Test, Update docs, Review, Commit (Conventional Commits, user's own git identity), Push.
 
@@ -234,3 +234,37 @@ Workflow for every version: Inspect, Document, Plan, Implement, Test, Update doc
 
 **Next Steps**
 - 0.5.0: export and print (PNG, PDF at 300 DPI, print dialog, calibration page, margin and scale offsets). Needs the user's approval of `img2pdf` for PDF export; ask before starting.
+
+## 0.5.0: Export and print (2026-12-18)
+
+**Plan**
+- Approval: the user approved the `img2pdf` dependency on 2026-12-18. It is declared as an optional extra (`pdf`, also inside `gui` and `dev`) and imported only when a PDF is made, so `core/` still works without it and gives a clear message if it is missing. No other new dependency: printing uses Qt's `QtPrintSupport`, which is already part of the installed PySide6.
+- Scope: get the page out of the program onto paper or into a file, and make it line up with a real printed form. Not in scope: several pages per project (a project is still one page), print preview beyond the Display itself, printer-specific colour handling.
+- `core/export.py` (no GUI code; the existing test enforces this):
+  - `save_png(page, path, dpi)`: PNG with the DPI stored in the file.
+  - `save_pdf(pages, path, dpi)`: PDF at the real page size in millimetres (A4 stays 210 x 297 mm), pages embedded without lossy compression. Uses `img2pdf`.
+  - `apply_print_adjust(page, dx_mm, dy_mm, scale_percent, dpi)`: returns a page of the same size with the content shifted and scaled about the page centre, white where the shift leaves empty space. This is how a printer that prints slightly off or slightly small is corrected.
+  - `calibration_page(width_mm, height_mm, dpi)`: a test sheet with corner crosses 10 mm from each edge, a 100 mm scale bar, a 10 mm grid of tick marks along the edges and a label. The user prints it at 100% (no "fit to page"), measures it with a ruler, and enters what they measure.
+  - `scale_from_measured(measured_mm, expected_mm=100)`: the scale percent that fixes a measured bar length.
+  - a small command line: `python -m handwriting_sim.core.export project.json --png a.png --pdf a.pdf [--dx --dy --scale] [--calibration c.png]`.
+- Print adjustments (dx, dy, scale) belong to the printer, not to the form, so they are not saved in the project file (no change to the project format). The window keeps them per machine in Qt's `QSettings`. They apply to Print only; Export PNG and Export PDF are always exact, so a file can be printed elsewhere or checked unchanged.
+- Window (`ui/print_support.py`, `main_window.py`): File menu gets Export PDF, Print (Ctrl+P, the system print dialog), Print calibration page, and Print adjustment (a dialog: shift x and y in mm, scale in percent, and a "measured length of the 100 mm bar" box that fills in the scale). Printing draws the rendered page onto the printer's full page at exactly the project's size in millimetres with no margins added by Qt. The page is rendered fresh at the project DPI for printing.
+- Files:
+  - new: `src/handwriting_sim/core/export.py`, `src/handwriting_sim/ui/print_support.py`, `tests/test_export.py`, `tests/ui/test_print_support.py`
+  - changed: `main_window.py`, `pyproject.toml` (version 0.5.0, `pdf` extra, img2pdf in `gui` and `dev`), `__init__.py`, `README.md`, roadmap, both logs
+- Expected outcome: from the window the user can export PNG and PDF at 300 DPI, print the calibration page, enter the measured size, and print the form so its boxes land on the real form.
+- Tests to add: PNG keeps size and DPI; PDF is valid, has the right page size in mm and the right page count, and the pixels survive (render the PDF back is not possible without a new dependency, so the embedded image is read back from the PDF bytes and compared); missing img2pdf gives a clear error; the adjustment (zero adjustment is byte-identical, a shift moves a known mark by the right number of pixels, scale about the centre keeps the centre fixed, size never changes); the calibration page (size, marks at the right pixel positions for the DPI, the 100 mm bar is 100 mm long); `scale_from_measured`; the command line; printing to Qt's PDF printer (page size in mm correct, the image fills the page, adjustment applied); the dialog values and the saved settings; the menu actions exist and cancelled dialogs change nothing.
+- Checks by eye and by running: look at the calibration page and at a PDF-printed page; confirm the PDF opens (read it back, and check its page size); run the real window once. A real paper test needs a printer: I cannot do it, so the completion criterion "text lands inside the printed boxes, checked on paper" stays with the user.
+
+**Problems** (expected, to check)
+- Printers add their own unprintable margins and often scale silently ("fit to page"). Qt's full-page mode and the calibration page are the mitigation; behaviour differs per driver and cannot be tested here without a printer.
+- The scale and shift are applied to the picture, so a very large shift cuts content at the edge. The dialog limits the values to a small range (plus or minus 20 mm, 90 to 110 percent).
+- Resampling for a scale other than 100% slightly softens the ink. At exactly 100% the page is used unchanged.
+- Adjustments do not follow a PDF printed from another program (decision above).
+- One page per project, so the PDF has one page for now; `save_pdf` already accepts a list for later.
+
+**Solutions**
+- To be filled in after implementation and testing.
+
+**Next Steps**
+- 1.0.0 readiness review after 0.5.0: the first real-paper test by the user, then fix what it shows.
