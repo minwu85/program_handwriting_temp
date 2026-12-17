@@ -94,7 +94,7 @@ Type text, choose a font and a template, see a handwritten-looking page, and pri
 | Version | Stage | Content | Progress |
 |---|---|---|---|
 | 0.0.1 | Setup | package layout, pyproject, venv, smoke tests | completed |
-| 0.1.0 | Core renderer | font loading, word wrap (newlines, long words, CJK), A4 at 300 DPI, pagination, CLI | planned |
+| 0.1.0 | Core renderer | font loading, word wrap (newlines, long words, CJK), A4 at 300 DPI, pagination, CLI | in progress (plan in dev log) |
 | 0.2.0 | Natural look | seeded per-character variation, `--jitter`, `--seed` | planned |
 | 0.3.0 | Templates and zones | image template, multiply blend, zones, Project JSON | planned |
 | 0.4.0 | GUI | Display + Editor, drag-a-box zones, live re-render on a background thread; render speed fixed first | planned, needs PySide6 approval |
