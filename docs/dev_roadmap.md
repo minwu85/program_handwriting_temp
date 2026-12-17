@@ -95,7 +95,7 @@ Type text, choose a font and a template, see a handwritten-looking page, and pri
 |---|---|---|---|
 | 0.0.1 | Setup | package layout, pyproject, venv, smoke tests | completed |
 | 0.1.0 | Core renderer | font loading, word wrap (newlines, long words, CJK), A4 at 300 DPI, pagination, CLI | completed |
-| 0.2.0 | Natural look | seeded per-character variation, `--jitter`, `--seed` | in progress (plan in dev log) |
+| 0.2.0 | Natural look | seeded per-character variation, `--jitter`, `--seed` | completed |
 | 0.3.0 | Templates and zones | image template, multiply blend, zones, Project JSON | planned |
 | 0.4.0 | GUI | Display + Editor, drag-a-box zones, live re-render on a background thread; render speed fixed first | planned, needs PySide6 approval |
 | 0.5.0 | Export and print | PNG, PDF at 300 DPI, print dialog, calibration page, margin and scale offsets | planned, needs img2pdf approval |
@@ -104,7 +104,7 @@ Type text, choose a font and a template, see a handwritten-looking page, and pri
 Pillow, pytest (approved). PySide6, img2pdf (approval needed).
 
 **Progress**
-In progress: 2 of 6 stages completed (0.0.1, 0.1.0).
+In progress: 3 of 6 stages completed (0.0.1, 0.1.0, 0.2.0).
 
 **Completion Criteria**
 - A scanned form plus several zones renders with each text inside its box.
@@ -153,7 +153,7 @@ Not started.
 | Cursive fonts join letters; per-character drawing may break the joins | Test in 0.2.0; add a per-word mode if needed. |
 | Print scale and alignment | 0.5.0 calibration page. Work in real millimetres. |
 | Fonts missing glyphs (accents, CJK) | Coverage check and fallback in 1.2.0. |
-| Slow re-render on big pages | Measure in 0.2.0; fix before live preview in 0.4.0 (debounce, background thread, render only what is visible). |
+| Slow re-render on big pages | Measured in 0.2.0: about 0.22 s per full page. Use debounce and a background thread in 0.4.0; speed up further only if the window feels slow. |
 | Misuse on legal documents or signatures | Assumed use: personal, ordinary forms. |
 | Scope creep | New ideas go to "Later". |
 

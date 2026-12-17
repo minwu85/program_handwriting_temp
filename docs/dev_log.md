@@ -4,7 +4,7 @@ Chinese mirror: [dev_log_CH.md](dev_log_CH.md). Both files carry the same versio
 
 Rules for this log: the plan is written BEFORE coding; the entry is updated AFTER testing; history is never deleted; entries are in order, oldest first.
 
-**Current state:** 0.0.1 (project setup) is done and tested: an empty project that installs and passes 3 smoke tests. No features yet. 0.1.0 core renderer is done and tested: a command-line tool writes text onto an A4 page image in a chosen font (22 tests pass). 0.2.0 natural look is in progress; its plan is below. The overall plan is in [dev_roadmap.md](dev_roadmap.md).
+**Current state:** 0.0.1 (project setup) is done and tested: an empty project that installs and passes 3 smoke tests. No features yet. 0.1.0 core renderer is done and tested: a command-line tool writes text onto an A4 page image in a chosen font (22 tests pass). 0.2.0 is done and tested: pages now look hand-written, adjustable (`--jitter`) and repeatable (`--seed`); 41 tests pass. Next: 0.3.0 templates and zones (not started). The overall plan is in [dev_roadmap.md](dev_roadmap.md).
 
 Workflow for every version: Inspect, Document, Plan, Implement, Test, Update docs, Review, Commit (Conventional Commits, user's own git identity), Push.
 
@@ -115,8 +115,15 @@ Workflow for every version: Inspect, Document, Plan, Implement, Test, Update doc
 - Speed is unknown. Per-character drawing is slower than per-line drawing. Measure it and record the numbers. If it is too slow for live preview, it must be fixed before 0.4.0.
 - At strong settings neighbouring letters may touch.
 
-**Solutions**
-- To be filled in after implementation and testing.
+**Solutions** (built and tested 2026-12-18)
+- Built what the plan lists: new `core/jitter.py` and `tests/test_jitter.py`; changed `core/render.py` and `tests/test_render.py`. Version is now 0.2.0. No new dependencies.
+- 41 tests pass (22 before, 19 new). They check: same seed gives the same values and pages; different seeds differ; every value stays inside its limit at strength 0.5, 1 and 2; strength 0 changes nothing; `jitter=0` is byte-identical to plain drawing; text stays inside the margin tolerance at jitter 0, 1 and 2; the command line repeats a page with the same seed and prints the seed; negative jitter is an error.
+- Cursive joins: checked by eye with Segoe Script and Ink Free (Windows fonts, used locally only). The letters did not come apart, so the per-word mode was not added, as the plan decided.
+- Blurry edges: each character gets spare room and is rotated with smooth (bicubic) resampling. The edges look clean at 300 DPI by eye. This was not measured with numbers.
+- The look: the default (1) is a subtle wobble; 2 is clearly visible. At 2, neighbouring letters sometimes touch (seen in "and" and "a second").
+- Speed (measured): a short two-line page takes about 0.04 s. A 3-page test of about 3000 characters took 0.66 s at jitter 1 (about 0.22 s per page, about 1000 characters per page), against 0.14 s at jitter 0. That should be fast enough for live preview with a background thread in 0.4.0. If the window feels slow, speed it up then.
+- Not done, by design: positions are rounded to whole pixels; no stroke-level variation (1.3.0, needs numpy and scipy approval); no ink pooling or paper effects.
 
 **Next Steps**
-- 0.3.0: templates and zones (needs no new dependency).
+- 0.3.0: templates and zones (needs no new dependency). Plan it in this log and push the plan before coding.
+- Before 0.4.0: ask the user to approve PySide6.

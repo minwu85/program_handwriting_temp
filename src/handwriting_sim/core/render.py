@@ -6,12 +6,15 @@ Command line:
 
 import argparse
 import math
+import random
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageColor, ImageDraw
 
 from handwriting_sim.core.fonts import load_font
+from handwriting_sim.core.jitter import Jitter
 from handwriting_sim.core.layout import wrap_text
 
 MM_PER_INCH = 25.4
@@ -43,6 +46,44 @@ class PageSpec:
         return self.mm_to_px(self.margin_mm)
 
 
+def _paste_char(page, ch, font, x, baseline, angle, opacity, ink_rgb):
+    """Draw one character on its own layer, rotate it, and paste it on the page.
+
+    ``x`` and ``baseline`` are where the character's baseline start goes.
+    The rotation turns around that point.
+    """
+    left, top, right, bottom = font.getbbox(ch, anchor="ls")
+    margin = math.ceil(0.2 * font.size) + 2  # room so the rotated glyph is not clipped
+    width = math.ceil(right - left) + 2 * margin
+    height = math.ceil(bottom - top) + 2 * margin
+    origin_x, origin_y = margin - left, margin - top  # baseline start inside the layer
+    mask = Image.new("L", (width, height), 0)
+    ImageDraw.Draw(mask).text((origin_x, origin_y), ch, font=font, fill=255, anchor="ls")
+    if angle:
+        mask = mask.rotate(angle, resample=Image.Resampling.BICUBIC, center=(origin_x, origin_y))
+    if opacity < 1.0:
+        mask = mask.point([round(i * opacity) for i in range(256)])
+    page.paste(ink_rgb, (round(x - origin_x), round(baseline - origin_y)), mask)
+
+
+def _draw_line_jittered(page, line, x0, y_top, size_px, font_for, jitter, ink_rgb):
+    """Draw a line one character at a time with small random changes."""
+    base_font = font_for(size_px)
+    baseline = y_top + base_font.getmetrics()[0]
+    phase = jitter.new_line_phase()
+    for i, ch in enumerate(line):
+        change = jitter.char()  # always drawn, even for spaces (keeps later letters stable)
+        if ch.isspace():
+            continue
+        # Width of the text before this character, kerning with the previous letter included.
+        before = base_font.getlength(line[: i + 1]) - base_font.getlength(ch)
+        x = x0 + before + change.dx * size_px
+        y = baseline + change.dy * size_px + jitter.wave(phase, before, size_px)
+        _paste_char(
+            page, ch, font_for(size_px * change.scale), x, y, change.angle, change.opacity, ink_rgb
+        )
+
+
 def render_pages(
     text: str,
     font_path: str | Path | None = None,
@@ -51,15 +92,30 @@ def render_pages(
     line_spacing: float = 1.5,
     ink: str = "#1b1b3a",
     background: str = "white",
+    jitter: float = 1.0,
+    seed: int = 0,
 ) -> list[Image.Image]:
     """Draw ``text`` onto one or more pages and return them.
 
     ``size_pt`` is real point size, so it prints at the size you expect.
     ``line_spacing`` is a multiple of the font size.
+    ``jitter`` is how hand-written it looks: 0 = perfectly even (same as 0.1.0),
+    1 = default, 2 = strong. ``seed`` makes the result repeatable.
     """
+    variation = Jitter(seed, jitter)  # also rejects a negative strength
     size_px = size_pt / PT_PER_INCH * spec.dpi
     font = load_font(font_path, size_px)
     line_height = size_px * line_spacing
+
+    fonts: dict[float, object] = {}
+
+    def font_for(px: float):
+        key = round(px * 2) / 2  # reuse fonts that differ by less than half a pixel
+        if key not in fonts:
+            fonts[key] = load_font(font_path, key)
+        return fonts[key]
+
+    ink_rgb = ImageColor.getrgb(ink)
 
     box_width = spec.width_px - 2 * spec.margin_px
     box_height = spec.height_px - 2 * spec.margin_px
@@ -75,7 +131,12 @@ def render_pages(
         draw = ImageDraw.Draw(page)
         for row, line in enumerate(lines[start : start + lines_per_page]):
             y = spec.margin_px + row * line_height
-            draw.text((spec.margin_px, y), line, font=font, fill=ink)
+            if variation.strength == 0:
+                draw.text((spec.margin_px, y), line, font=font, fill=ink)  # exactly as in 0.1.0
+            else:
+                _draw_line_jittered(
+                    page, line, spec.margin_px, y, size_px, font_for, variation, ink_rgb
+                )
         pages.append(page)
     return pages
 
@@ -104,6 +165,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dpi", type=int, default=300)
     parser.add_argument("--ink", default="#1b1b3a", help="Text colour, e.g. #1b1b3a.")
     parser.add_argument("--out", default="output/page.png")
+    parser.add_argument(
+        "--jitter", type=float, default=1.0, help="Hand-written look: 0 = even, 1 = default, 2 = strong."
+    )
+    parser.add_argument("--seed", type=int, help="Repeat a look. Default: random (it is printed).")
     args = parser.parse_args(argv)
 
     if args.file:
@@ -113,6 +178,10 @@ def main(argv: list[str] | None = None) -> int:
     else:
         parser.error("give some text, or --file")
 
+    seed = args.seed if args.seed is not None else random.SystemRandom().randrange(2**31)
+    if args.jitter > 0:
+        print(f"seed: {seed}", file=sys.stderr)
+
     try:
         pages = render_pages(
             text,
@@ -121,6 +190,8 @@ def main(argv: list[str] | None = None) -> int:
             spec=PageSpec(dpi=args.dpi, margin_mm=args.margin_mm),
             line_spacing=args.line_spacing,
             ink=args.ink,
+            jitter=args.jitter,
+            seed=seed,
         )
     except (FileNotFoundError, ValueError) as error:
         parser.exit(1, f"error: {error}\n")

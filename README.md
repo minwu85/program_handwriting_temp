@@ -17,7 +17,7 @@ A small Python program that turns typed text into a page that looks handwritten,
 
 ## Status
 
-Version 0.1.0, early development. A command-line tool writes text onto an A4 page image (300 DPI) in a font you choose. It does not look hand-written yet, and templates, the Display/Editor window and printing come in later versions.
+Version 0.2.0, early development. A command-line tool writes text onto an A4 page image (300 DPI) in a font you choose, with small random differences in every letter so it looks hand-written. Templates, the Display/Editor window and printing come in later versions.
 
 Try it (Windows, PowerShell):
 
@@ -25,10 +25,12 @@ Try it (Windows, PowerShell):
 py -3.13 -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
-python -m handwriting_sim.core.render "Hello" --font C:\Windows\Fonts\segoesc.ttf --out output\hello.png
+python -m handwriting_sim.core.render "Hello" --font C:\Windows\Fonts\segoesc.ttf --seed 7 --out output\hello.png
 ```
 
 Options: `--file` (read text from a file), `--size` (points), `--line-spacing`, `--margin-mm`, `--dpi`, `--ink`. Long text goes onto extra pages (`hello_1.png`, `hello_2.png`). Run the tests with `pytest`.
+
+Hand-written look: `--jitter` sets how strong it is (0 = perfectly even, 1 = default, 2 = strong). `--seed` repeats a look. Without `--seed` a random one is used and printed, so you can reuse a page you like.
 
 The plan is in [docs/dev_roadmap.md](docs/dev_roadmap.md). Progress is in [docs/dev_log.md](docs/dev_log.md) (English) and [docs/dev_log_CH.md](docs/dev_log_CH.md) (中文).
 

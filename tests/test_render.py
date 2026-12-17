@@ -1,5 +1,5 @@
 import pytest
-from PIL import ImageChops
+from PIL import Image, ImageChops, ImageDraw
 
 from handwriting_sim.core.fonts import load_font
 from handwriting_sim.core.render import PageSpec, main, render_pages, save_pages
@@ -38,13 +38,62 @@ def test_same_input_gives_identical_pages():
     assert a.tobytes() == b.tobytes()
 
 
-def test_text_stays_inside_margins():
+@pytest.mark.parametrize("jitter, allowed", [(0, 0.0), (1.0, 0.10), (2.0, 0.20)])
+def test_text_stays_inside_margins(jitter, allowed):
+    """Characters move a little, so allow 10% (20% at jitter 2) of the font size plus 5 px."""
     spec = PageSpec()
-    page = render_pages("word " * 400)[0]
+    size_px = 14 / 72 * spec.dpi
+    slack = allowed * size_px + 5
+    page = render_pages("word " * 400, jitter=jitter)[0]
     left, top, right, bottom = ImageChops.invert(page).getbbox()
-    assert left >= spec.margin_px - 5
-    assert right <= spec.width_px - spec.margin_px + 5
-    assert bottom <= spec.height_px - spec.margin_px + 5
+    assert left >= spec.margin_px - slack
+    assert right <= spec.width_px - spec.margin_px + slack
+    assert bottom <= spec.height_px - spec.margin_px + slack
+
+
+def test_jitter_zero_is_exactly_the_plain_drawing():
+    spec = PageSpec()
+    size_px = 14 / 72 * spec.dpi
+    expected = Image.new("RGB", (spec.width_px, spec.height_px), "white")
+    ImageDraw.Draw(expected).text(
+        (spec.margin_px, spec.margin_px), "Plain", font=load_font(None, size_px), fill="#1b1b3a"
+    )
+    assert render_pages("Plain", jitter=0)[0].tobytes() == expected.tobytes()
+
+
+def test_jitter_makes_the_page_different_from_plain():
+    plain = render_pages("Hello there", jitter=0)[0].tobytes()
+    assert render_pages("Hello there", jitter=1)[0].tobytes() != plain
+
+
+def test_same_seed_same_page_different_seed_different_page():
+    a = render_pages("Hello there", seed=1)[0].tobytes()
+    assert a == render_pages("Hello there", seed=1)[0].tobytes()
+    assert a != render_pages("Hello there", seed=2)[0].tobytes()
+
+
+def test_negative_jitter_is_an_error():
+    with pytest.raises(ValueError):
+        render_pages("x", jitter=-1)
+
+
+def test_cli_prints_seed_and_repeats_with_it(tmp_path, capsys):
+    first, second = tmp_path / "a.png", tmp_path / "b.png"
+    assert main(["Hello", "--seed", "5", "--out", str(first)]) == 0
+    assert "seed: 5" in capsys.readouterr().err
+    assert main(["Hello", "--seed", "5", "--out", str(second)]) == 0
+    assert first.read_bytes() == second.read_bytes()
+
+
+def test_cli_random_seed_is_printed(tmp_path, capsys):
+    main(["Hello", "--out", str(tmp_path / "r.png")])
+    assert "seed: " in capsys.readouterr().err
+
+
+def test_cli_negative_jitter_exits_with_error(tmp_path):
+    with pytest.raises(SystemExit) as info:
+        main(["Hello", "--jitter", "-1", "--out", str(tmp_path / "x.png")])
+    assert info.value.code == 1
 
 
 def test_margins_too_big_is_an_error():
