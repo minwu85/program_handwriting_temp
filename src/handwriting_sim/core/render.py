@@ -84,6 +84,35 @@ def _draw_line_jittered(page, line, x0, y_top, size_px, font_for, jitter, ink_rg
         )
 
 
+class FontCache:
+    """Loads each font size once. Sizes within half a pixel share one font."""
+
+    def __init__(self, font_path: str | Path | None):
+        self.font_path = font_path
+        self._fonts: dict[float, object] = {}
+
+    def __call__(self, px: float):
+        key = round(px * 2) / 2
+        if key not in self._fonts:
+            self._fonts[key] = load_font(self.font_path, key)
+        return self._fonts[key]
+
+
+def draw_lines(page, lines, x0, y0, line_height, size_px, font, font_for, variation, ink, ink_rgb):
+    """Draw ``lines`` top to bottom starting at (x0, y0) on ``page``.
+
+    With no variation (strength 0) each line is drawn in one piece, exactly as in
+    0.1.0; otherwise one character at a time with small random changes.
+    """
+    draw = ImageDraw.Draw(page)
+    for row, line in enumerate(lines):
+        y = y0 + row * line_height
+        if variation.strength == 0:
+            draw.text((x0, y), line, font=font, fill=ink)
+        else:
+            _draw_line_jittered(page, line, x0, y, size_px, font_for, variation, ink_rgb)
+
+
 def render_pages(
     text: str,
     font_path: str | Path | None = None,
@@ -107,14 +136,7 @@ def render_pages(
     font = load_font(font_path, size_px)
     line_height = size_px * line_spacing
 
-    fonts: dict[float, object] = {}
-
-    def font_for(px: float):
-        key = round(px * 2) / 2  # reuse fonts that differ by less than half a pixel
-        if key not in fonts:
-            fonts[key] = load_font(font_path, key)
-        return fonts[key]
-
+    font_for = FontCache(font_path)
     ink_rgb = ImageColor.getrgb(ink)
 
     box_width = spec.width_px - 2 * spec.margin_px
@@ -128,15 +150,19 @@ def render_pages(
     pages: list[Image.Image] = []
     for start in range(0, max(len(lines), 1), lines_per_page):
         page = Image.new("RGB", (spec.width_px, spec.height_px), background)
-        draw = ImageDraw.Draw(page)
-        for row, line in enumerate(lines[start : start + lines_per_page]):
-            y = spec.margin_px + row * line_height
-            if variation.strength == 0:
-                draw.text((spec.margin_px, y), line, font=font, fill=ink)  # exactly as in 0.1.0
-            else:
-                _draw_line_jittered(
-                    page, line, spec.margin_px, y, size_px, font_for, variation, ink_rgb
-                )
+        draw_lines(
+            page,
+            lines[start : start + lines_per_page],
+            spec.margin_px,
+            spec.margin_px,
+            line_height,
+            size_px,
+            font,
+            font_for,
+            variation,
+            ink,
+            ink_rgb,
+        )
         pages.append(page)
     return pages
 
