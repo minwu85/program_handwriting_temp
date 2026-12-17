@@ -17,7 +17,7 @@ A small Python program that turns typed text into a page that looks handwritten,
 
 ## Status
 
-Version 0.2.0, early development. A command-line tool writes text onto an A4 page image (300 DPI) in a font you choose, with small random differences in every letter so it looks hand-written. Templates, the Display/Editor window and printing come in later versions.
+Version 0.3.0, early development. Command-line tools write text onto an A4 page image (300 DPI) in a font you choose, with small random differences in every letter so it looks hand-written. You can also fill the boxes of a form image. The Display/Editor window and printing come in later versions.
 
 Try it (Windows, PowerShell):
 
@@ -31,6 +31,17 @@ python -m handwriting_sim.core.render "Hello" --font C:\Windows\Fonts\segoesc.tt
 Options: `--file` (read text from a file), `--size` (points), `--line-spacing`, `--margin-mm`, `--dpi`, `--ink`. Long text goes onto extra pages (`hello_1.png`, `hello_2.png`). Run the tests with `pytest`.
 
 Hand-written look: `--jitter` sets how strong it is (0 = perfectly even, 1 = default, 2 = strong). `--seed` repeats a look. Without `--seed` a random one is used and printed, so you can reuse a page you like.
+
+### Fill in a form
+
+A project file (JSON) names a template image and a list of zones: boxes on the page, measured in millimetres, each with its own text. The text is written inside its box and multiplied with the template, so the form's printed lines stay visible. Draw each zone just inside the printed box so the letters do not touch its lines.
+
+```powershell
+python examples/make_demo.py --font C:\Windows\Fonts\Inkfree.ttf
+python -m handwriting_sim.core.compose output\demo\project.json --out output\demo\filled.png
+```
+
+The first command makes a fake form and `output\demo\project.json`; open that file to see the format and change the text or boxes, then run the second command again. If a text does not fit its box, the extra lines are cut and a warning names the zone. Relative paths in a project (template, font) are found next to the project file. The template image must be the same shape as the page (A4 by default).
 
 The plan is in [docs/dev_roadmap.md](docs/dev_roadmap.md). Progress is in [docs/dev_log.md](docs/dev_log.md) (English) and [docs/dev_log_CH.md](docs/dev_log_CH.md) (中文).
 

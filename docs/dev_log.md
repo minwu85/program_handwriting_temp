@@ -4,7 +4,7 @@ Chinese mirror: [dev_log_CH.md](dev_log_CH.md). Both files carry the same versio
 
 Rules for this log: the plan is written BEFORE coding; the entry is updated AFTER testing; history is never deleted; entries are in order, oldest first.
 
-**Current state:** 0.0.1 (project setup) is done and tested: an empty project that installs and passes 3 smoke tests. No features yet. 0.1.0 core renderer is done and tested: a command-line tool writes text onto an A4 page image in a chosen font (22 tests pass). 0.2.0 is done and tested: pages now look hand-written, adjustable (`--jitter`) and repeatable (`--seed`); 41 tests pass. 0.3.0 templates and zones is in progress; its plan is below. The overall plan is in [dev_roadmap.md](dev_roadmap.md).
+**Current state:** 0.0.1 (project setup) is done and tested: an empty project that installs and passes 3 smoke tests. No features yet. 0.1.0 core renderer is done and tested: a command-line tool writes text onto an A4 page image in a chosen font (22 tests pass). 0.2.0 is done and tested: pages now look hand-written, adjustable (`--jitter`) and repeatable (`--seed`); 41 tests pass. 0.3.0 is done and tested: a project file (template image plus zones) is rendered to a filled form, from the command line (101 tests pass). Next: 0.4.0 the window (needs PySide6 approval; not started). The overall plan is in [dev_roadmap.md](dev_roadmap.md).
 
 Workflow for every version: Inspect, Document, Plan, Implement, Test, Update docs, Review, Commit (Conventional Commits, user's own git identity), Push.
 
@@ -162,8 +162,19 @@ Workflow for every version: Inspect, Document, Plan, Implement, Test, Update doc
 - Multiplying with a coloured template tints the ink, which is how ink on coloured paper behaves.
 - A scan with a different shape from the page cannot be used until the page size is set to match.
 
-**Solutions**
-- To be filled in after implementation and testing.
+**Solutions** (built and tested 2026-12-18)
+- Built what the plan lists: new `core/project.py`, `core/compose.py`, `examples/make_demo.py`, `tests/test_project.py`, `tests/test_compose.py`; `core/render.py` refactored. Version is now 0.3.0. No new dependencies.
+- Refactor proved safe: the three saved output fingerprints (two jittered, one plain) are identical before and after, and the 41 existing tests still pass.
+- 101 tests pass (41 before, 60 new). They cover every case in the plan: 26 kinds of bad project file each give an error, and the error for a zone names the zone; JSON round trip (including Chinese text); relative paths; text lands inside its zone and nowhere else; ink never lightens the template and printed lines stay black; overflow is cut and reported; middle and top alignment; a per-zone style change; changing one zone leaves another untouched; the same project gives identical bytes; shape mismatch, missing, unreadable and transparent templates; a missing font; the command line (success, relative template, warning, bad project).
+- The tests were checked to be meaningful: with the multiply step switched off, or the overflow rule switched off, the tests fail as they should. (This was done with a throw-away script; no source file was changed for it.)
+- Command line checked end to end with the demo form and Ink Free (a Windows font, used locally only): the command line and the Python call give identical pixels, text sits inside its boxes, and the form's lines stay visible. The A4 page is 2480 x 3508 px at 300 DPI.
+- Detail that differs from the plan: the plan said the last line needs only the font size to fit. The code instead estimates the ink as reaching 0.8 of the font size above the baseline and 0.25 below it, and uses that both for what fits and for centring in "middle". This works across fonts better than the raw font size and is the same in spirit.
+
+**Problems found while testing**
+- The first demo had two layout flaws of its own, not library bugs: its zones were exactly on the printed box lines, so letters touched the border, and the "Comments" label overlapped its box. Fixed in the demo (zones inset by about 2 mm, label moved above the box) and checked again by eye.
+- That shows a real limit: a zone is an exact rectangle with no padding, so a user has to draw it inside the printed box. Documented in the README. A padding setting can be added later if it proves annoying.
+- Remaining limits, by design: zones are edited by hand as JSON until the window arrives (0.4.0); no automatic shrinking of text that does not fit; left-aligned text only; the template must match the page shape; the fit estimate is approximate, so a script font with very tall letters may need a slightly larger zone.
 
 **Next Steps**
 - 0.4.0: the window (Display and Editor). Needs the user's approval of PySide6 first; ask before starting.
+- In 0.4.0, drawing boxes with the mouse replaces hand-editing zones; consider a zone padding setting then.
