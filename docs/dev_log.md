@@ -335,3 +335,39 @@ Workflow for every version: Inspect, Document, Plan, Implement, Test, Update doc
 **Next Steps**
 - The user's paper test, then 1.0.0 if it passes (fix what it shows as 0.6.1).
 - After 1.0.0, 2.0.0: UI style, format and layout, and more features (the roadmap's 1.1.0 to 2.0.0 list will be revisited then).
+
+## 0.7.0: Release readiness review for 1.0.0 (2026-12-18)
+
+**Plan**
+- Why: the user again asked to do the paper test later and start the next stage. The next stage on the way to 1.0.0 is a readiness review: check each 1.0.0 completion criterion against the real program, walk the whole user journey, and close the gaps that get in the way of the basic functions. Like 0.6.0 it adds no big feature. It is the last stage before 1.0.0; the only criterion it cannot settle is the paper test.
+- Method (done before writing this plan): the complete journey was driven through the real window (offscreen, real widgets and simulated mouse): start, New from template image, draw two zones, type, rename, pick a font, change the size, Save As, close, reopen, Export PNG, Export PDF, Print to a PDF printer. Also: the same seed in three separate processes with three different hash seeds, a different seed, the README's own commands, and the preview compared with the exported file.
+- Result of the review before any change:
+  - Passes: every step of the journey works; the same seed gives the identical page in separate processes (same hash three times) and seed + 1 differs; the Display preview is pixel-for-pixel the exported PNG (2480 x 3508); every command in the README runs.
+  - Gaps found (these are this stage's work):
+    - R1. `python -m handwriting_sim --help` (and `--version`) does not print help: it opens the window and treats `--help` as a project file name. A new user's first command can start a program with a window they did not ask for.
+    - R2. The font list shows file names (`AGENCYB`, `ANTQUABI`, `arialbd`) in a list of 420 entries with no way to search. Choosing "any font" is the point of the program. Reading the real family and style names of 397 fonts was measured at 0.76 s in total, so showing them is cheap.
+    - R3. Pressing Delete with a zone selected in the Display does nothing, and a mistaken deletion cannot be undone (undo is planned for later). A Delete key is expected, and it must ask before throwing away a zone that holds text.
+    - R4. The README's setup uses `Activate.ps1`, which Windows PowerShell refuses under its default execution policy; a new user is stuck at step 2 with no hint.
+- Fixes planned:
+  - R1: the entry point uses `argparse`: an optional project file, `--version`, `--help`. A missing project file is reported in the window's status bar as now, and the window still opens.
+  - R2: `core/fonts.py` gets `font_label(path)` and `describe_fonts()`: "Family Style" (for example "Arial Bold") read with Pillow, a file-name fallback when a font cannot be read, duplicates told apart by adding the file name, sorted by name ignoring case. The font box becomes editable with a "contains" completer, so typing "ink" finds "Ink Free"; the tooltip shows the file path. Names are read once, the first time the list is needed, and kept for the session.
+  - R3: Delete or Backspace in the Display with a zone selected asks the window to delete it. The window asks "Delete zone X and its text? This cannot be undone." when the zone has text, and deletes at once when it is empty. The question is a small overridable method so tests do not open a dialog.
+  - R4: README: a short note ("If PowerShell says running scripts is disabled, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` first, or skip activation and use `.venv\Scripts\python.exe`").
+  - Tests: a permanent end-to-end journey test (the scripted journey above, with the preview equal to the export); the same seed in separate processes with different hash seeds; tests for each fix; the criteria table in the log.
+- Files:
+  - changed: `src/handwriting_sim/__main__.py`, `ui/main_window.py` (`main`, delete handling), `ui/display_view.py` (Delete key signal), `ui/editor_panel.py` (font box), `core/fonts.py`, `pyproject.toml` and `__init__.py` (0.7.0), README, roadmap, both logs
+  - new: `tests/test_journey.py`, `tests/ui/test_journey_window.py`
+- No new dependencies.
+- Expected outcome: a new user can install, run `python -m handwriting_sim --help`, open the window, find a font by typing part of its name, delete a zone with the keyboard without losing text by accident, and go through the whole journey; the criteria table shows each 1.0.0 criterion as met or as waiting for the paper test.
+- Not in scope: the paper test (the user's, later); new features; moving the printer lookup off the main thread; undo.
+
+**Problems** (expected, to check)
+- Reading font names touches 400 files; on a slow disk the first opening of the list could be noticeable. Measured 0.76 s here; it is read once and the window already shows. If it is slow on another machine it can move to a background thread later.
+- A font whose family name is shared by many files (for example "Arial") becomes "Arial Regular", "Arial Bold" and so on; fonts with identical names are told apart by the file name.
+- A key handler in the Display must not fire while the user types in a text box (a different widget has the focus); a test covers it.
+
+**Solutions**
+- To be filled in after implementation and testing.
+
+**Next Steps**
+- The user's paper test, then 1.0.0 (fix what it shows as 0.7.1). After 1.0.0: 2.0.0 (UI style, format and layout, more features).

@@ -104,6 +104,7 @@ Type text, choose a font and a template, see a handwritten-looking page, and pri
 | 0.4.0 | GUI | Display + Editor, drag-a-box zones, live re-render on a background thread; render speed fixed first | completed (a change shows after about 1.1 s on the demo page) |
 | 0.5.0 | Export and print | PNG, PDF at 300 DPI, print dialog, calibration page, margin and scale offsets | built and tested; paper test pending (user) |
 | 0.6.0 | Stabilisation | no new features: find what breaks (odd input, huge sizes, bad files, window abuse, clean install) and fix it; one set of limits; errors that say what is wrong; a crash log | completed (two probe runs: no crash; 475 tests) |
+| 0.7.0 | Release readiness | review each 1.0.0 criterion and the whole user journey; close the gaps in basic use (command-line help, a readable and searchable font list, Delete key with a safety question, README setup note); an end-to-end journey test | in progress (plan in dev log) |
 
 **Dependencies**
 Pillow, pytest, PySide6 (approved), img2pdf (approved).
