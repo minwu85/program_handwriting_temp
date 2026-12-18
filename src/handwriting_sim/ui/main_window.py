@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 import handwriting_sim
 from handwriting_sim.core.compose import render_project
 from handwriting_sim.core.export import apply_print_adjust, calibration_page, save_pdf, save_png
+from handwriting_sim.ui.crash_guard import CrashGuard
 from handwriting_sim.ui.display_view import DisplayPanel
 from handwriting_sim.ui.editor_panel import IMAGE_FILTER, EditorPanel
 from handwriting_sim.ui.print_support import (
@@ -349,9 +350,15 @@ class MainWindow(QMainWindow):
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv if argv is None else argv)
     app = QApplication.instance() or QApplication(argv)
-    app.setApplicationName(f"{TITLE} {handwriting_sim.__version__}")
+    app.setApplicationName("handwriting-sim")  # fixed: it names the data folder (settings, error log)
+    app.setApplicationVersion(handwriting_sim.__version__)
     window = MainWindow()
+    guard = CrashGuard(window)  # unexpected errors are logged and shown, not silent
+    guard.install()
     if len(argv) > 1:
         window.state.open(argv[1])
     window.show()
-    return app.exec()
+    try:
+        return app.exec()
+    finally:
+        guard.uninstall()

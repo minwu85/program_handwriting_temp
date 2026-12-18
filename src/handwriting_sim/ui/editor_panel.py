@@ -32,7 +32,21 @@ from PySide6.QtWidgets import (
 )
 
 from handwriting_sim.core.fonts import find_fonts
-from handwriting_sim.core.project import VALIGNS
+from handwriting_sim.core.project import (
+    DPI_MAX,
+    DPI_MIN,
+    EDGE_TOLERANCE_MM,
+    JITTER_MAX,
+    LINE_SPACING_MAX,
+    LINE_SPACING_MIN,
+    PAGE_MM_MAX,
+    PAGE_MM_MIN,
+    SEED_MAX,
+    SIZE_PT_MAX,
+    SIZE_PT_MIN,
+    VALIGNS,
+    ZONE_MIN_MM,
+)
 from handwriting_sim.ui.state import PAGE_PRESETS, ProjectState, preset_for
 
 BUILT_IN = "(built-in font)"
@@ -149,12 +163,12 @@ class StyleForm(QWidget):
         super().__init__()
         self.overridable = overridable
         self.font_chooser = FontChooser()
-        self.size = _spin(1, 200, 0.5, 1, " pt")
-        self.spacing = _spin(0.5, 5, 0.1, 2)
+        self.size = _spin(SIZE_PT_MIN, SIZE_PT_MAX, 0.5, 1, " pt")
+        self.spacing = _spin(LINE_SPACING_MIN, LINE_SPACING_MAX, 0.1, 2)
         self.ink = ColorButton()
-        self.jitter = _spin(0, 3, 0.1, 2)
+        self.jitter = _spin(0, JITTER_MAX, 0.1, 2)
         self.jitter_slider = QSlider(Qt.Orientation.Horizontal)
-        self.jitter_slider.setRange(0, 300)
+        self.jitter_slider.setRange(0, round(JITTER_MAX * 100))
         jitter_row = QWidget()
         row_layout = QHBoxLayout(jitter_row)
         row_layout.setContentsMargins(0, 0, 0, 0)
@@ -248,13 +262,13 @@ class PageTab(QWidget):
         row.addWidget(clear)
         self.preset = QComboBox()
         self.preset.addItems([*PAGE_PRESETS, "Custom"])
-        self.width = _spin(20, 2000, 0.1, 1, " mm")
-        self.height = _spin(20, 2000, 0.1, 1, " mm")
+        self.width = _spin(PAGE_MM_MIN, PAGE_MM_MAX, 0.1, 1, " mm")
+        self.height = _spin(PAGE_MM_MIN, PAGE_MM_MAX, 0.1, 1, " mm")
         self.dpi = QSpinBox()
-        self.dpi.setRange(50, 1200)
+        self.dpi.setRange(DPI_MIN, DPI_MAX)
         self.dpi.setKeyboardTracking(False)
         self.seed = QSpinBox()
-        self.seed.setRange(0, 2**31 - 1)
+        self.seed.setRange(0, SEED_MAX)
         self.seed.setKeyboardTracking(False)
         new_seed = QPushButton("New seed")
         seed_row = QWidget()
@@ -346,10 +360,10 @@ class ZonesTab(QWidget):
 
         self.details = QGroupBox("Selected zone")
         self.name = QLineEdit()
-        self.x = _spin(0, 2000, 0.1, 1, " mm")
-        self.y = _spin(0, 2000, 0.1, 1, " mm")
-        self.w = _spin(2, 2000, 0.1, 1, " mm")
-        self.h = _spin(2, 2000, 0.1, 1, " mm")
+        self.x = _spin(-EDGE_TOLERANCE_MM, PAGE_MM_MAX, 0.1, 1, " mm")
+        self.y = _spin(-EDGE_TOLERANCE_MM, PAGE_MM_MAX, 0.1, 1, " mm")
+        self.w = _spin(ZONE_MIN_MM, PAGE_MM_MAX, 0.1, 1, " mm")
+        self.h = _spin(ZONE_MIN_MM, PAGE_MM_MAX, 0.1, 1, " mm")
         self.valign = QComboBox()
         self.valign.addItems(VALIGNS)
         self.text = QPlainTextEdit()

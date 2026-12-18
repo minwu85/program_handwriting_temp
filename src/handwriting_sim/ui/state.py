@@ -13,9 +13,9 @@ from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 
-from PIL import Image, UnidentifiedImageError
 from PySide6.QtCore import QObject, Signal
 
+from handwriting_sim.core.compose import read_template_size
 from handwriting_sim.core.project import Project, Zone, load_project, save_project
 
 PAGE_PRESETS = {"A4": (210.0, 297.0), "A5": (148.0, 210.0), "Letter": (215.9, 279.4)}
@@ -201,10 +201,9 @@ class ProjectState(QObject):
     def new_from_template(self, image_path: str | Path) -> bool:
         """Start a project from a template image, picking the page size that fits its shape."""
         try:
-            with Image.open(image_path) as image:
-                width, height = image.size
-        except (UnidentifiedImageError, OSError) as problem:
-            self.error.emit(f"Cannot read that image: {problem}")
+            width, height = read_template_size(image_path)  # the size as used, EXIF rotation included
+        except (ValueError, OSError) as problem:
+            self.error.emit(str(problem))
             return False
         shape = width / height
         size = next(
@@ -212,6 +211,11 @@ class ProjectState(QObject):
             (210.0, round(210.0 * height / width, 1)),
         )
         project = Project(page_width_mm=size[0], page_height_mm=size[1], template=str(Path(image_path)))
+        try:
+            project.validate()  # an extreme shape (a very long strip) cannot be a page
+        except ValueError as problem:
+            self.error.emit(f"This image cannot be used as a page: {problem}")
+            return False
         self._replace_project(project, None, dirty=True)
         return True
 

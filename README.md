@@ -17,7 +17,7 @@ A small Python program that turns typed text into a page that looks handwritten,
 
 ## Status
 
-Version 0.5.0, early development. A window (Display on the left, Editor on the right) lets you open or create a form project, draw boxes (zones) on it with the mouse, type text into each, choose a font and style, and watch the handwritten page update. Command-line tools do the same without the window. You can export a PNG or a PDF (real page size, 300 DPI), print, and print a calibration page to correct a printer that prints slightly off or small. Printing has been tested up to a PDF; it has **not** yet been checked on paper.
+Version 0.6.0, early development. A window (Display on the left, Editor on the right) lets you open or create a form project, draw boxes (zones) on it with the mouse, type text into each, choose a font and style, and watch the handwritten page update. Command-line tools do the same without the window. You can export a PNG or a PDF (real page size, 300 DPI), print, and print a calibration page to correct a printer that prints slightly off or small. Printing has been tested up to a PDF; it has **not** yet been checked on paper.
 
 Try it (Windows, PowerShell):
 
@@ -30,6 +30,12 @@ python -m handwriting_sim output\demo\project.json
 ```
 
 The window needs PySide6 (installed by `.[dev]`, or by `.[gui]` alone). In it: drag on the page to draw a zone, drag a zone to move it, drag its corner to resize it, Ctrl + mouse wheel to zoom, middle button to pan. A zone drawn in red means its text does not fit. File menu: New from template image, Open, Save, Save As, Export PNG, Export PDF, Print, Print calibration page, Print adjustment. Pages update about a second after each change.
+
+### Limits, errors and the error log
+
+Values are checked everywhere (in the window, in project files and on the command line) against the same limits: resolution 50 to 1200 DPI, page 20 to 2000 mm and at most 150 million pixels (A4 at 1200 DPI just fits), font 1 to 200 pt, line spacing 0.5 to 5, hand-written look (jitter) 0 to 3, seed 0 to 2147483647, zones at least 0.1 mm. A value outside them is refused with a sentence that says what to change; the window keeps the old value. Project files may be UTF-8 (with or without BOM) or UTF-16. A template photo from a phone is turned upright using its EXIF rotation; templates over 100 million pixels are refused.
+
+If something unexpected goes wrong inside the window, you see a short message and the details are written to `%LOCALAPPDATA%\handwriting-sim\error.log` (`C:\Users\<you>\AppData\Local\handwriting-sim\error.log`). The window keeps running, so save your project and send the log if you report a bug.
 
 ### Printing so it lines up with a real form
 
