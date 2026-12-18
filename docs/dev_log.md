@@ -277,3 +277,47 @@ Workflow for every version: Inspect, Document, Plan, Implement, Test, Update doc
 **Next Steps**
 - The user's real-paper test (steps above); fix what it shows as 0.5.1.
 - 1.0.0 readiness review after 0.5.0: the first real-paper test by the user, then fix what it shows.
+
+## 0.6.0: Stabilisation, make the basics reliable (2026-12-18)
+
+**Plan**
+- Why: the user decided (2026-12-18) to do the paper test later and to make sure the basic functions work and the program runs without many errors before 1.0.0. After 1.0.0 the user wants 2.0.0 to move on to the UI style, the format and layout, and more features. 0.6.0 therefore adds no features. It finds what breaks and fixes it.
+- Method: Inspect first by trying to break the program. Two probe scripts (kept outside the repository, in the scratchpad) fed the core and the window hostile and odd input: about 110 core cases (strange text, fonts, templates, numbers, project files, command lines) and a window run of 600 random operations plus close, open and big-page cases; also a clean clone of the pushed repository installed into a new virtual environment, and the test suite run with warnings turned into errors. Every real problem becomes a regression test.
+- Findings before any fix (the evidence for this plan):
+  1. `NaN` and `Infinity` pass validation, and a project file containing them loads (`NaN` is valid for Python's JSON reader). They fail later with confusing messages ("cannot convert float NaN to integer"), and infinity raises an uncaught `OverflowError`.
+  2. Nothing limits sizes. A DPI of 5000, a 2000 mm page and a 100000 pt font are accepted and fail with cryptic font messages ("invalid ppem value", "invalid pixel size"). A jitter of 100 fails with "font size must be greater than 0, not -0.5". The Editor allows a 2000 mm page at 1200 DPI, which is billions of pixels and would exhaust memory.
+  3. A project seed outside 32 bits (valid in the file, for example 10**30) makes the Editor's seed box raise `OverflowError` on every refresh. The exceptions are thrown inside Qt slots and the Editor stops refreshing. A negative seed shows as 0.
+  4. Project files: a UTF-8 BOM is rejected, a UTF-16 file (what PowerShell's `>` writes on Windows) fails with a raw decode error, and a deeply nested file raises an uncaught `RecursionError`.
+  5. Templates: a phone photo with EXIF rotation is rejected as the wrong shape (and "New from template image" would pick the wrong page size), an image over Pillow's limit raises an uncaught `DecompressionBombError`, and a 100 megapixel template takes 7.4 s.
+  6. Command lines: `--file` with a missing file, `--out` pointing at a folder, a huge `--dpi` and `compose` on a folder end in a raw traceback; `--size -5` says "font size must be greater than 0, not -20.8".
+  7. Font problems are reported without naming the font ("broken file", "unknown file format").
+  8. Suspected, to be confirmed by a test: the Editor boxes have narrower ranges than the validation (zone smaller than 2 mm, font above 200 pt, jitter above 3, spacing above 5, page below 20 mm, DPI below 50), so a valid project shows clamped values and editing one field may silently rewrite another (for example editing x of a 0.5 mm wide zone widening it to 2 mm).
+  9. An exception inside the window is invisible: it goes to stderr only, so a user who starts the program from the Start menu sees nothing and has no log.
+  10. Closing the window during a render waits for it (4.2 s measured at 600 DPI). Recorded; not changed in this version.
+  11. One test leaves a file open (a ResourceWarning shows when warnings are errors).
+  12. A Windows reserved name such as `CON.json` is "saved" without writing a file. Recorded; not changed (the file dialog normally prevents it).
+- Fixes planned (single source of truth for limits, in `core/project.py`):
+  - All numbers must be finite. Limits: DPI 50 to 1200; page 20 to 2000 mm; page pixels at most 150 million (A4 at 1200 DPI is 139 million); font 1 to 200 pt; line spacing 0.5 to 5; jitter 0 to 3; seed 0 to 2147483647 (also zone seeds); zone at least 0.1 mm each way. The Editor boxes take their ranges from these same constants, so the window and the file can never disagree. `load_font` keeps the font at least 1 pixel (a smaller one cannot be drawn) and names the font in its errors.
+  - Project files: read UTF-8 with or without BOM and UTF-16; a deeply nested or undecodable file is a clear `ValueError`.
+  - Templates: respect EXIF rotation when reading and when guessing the page size; refuse images over 100 megapixels with a clear message; turn `DecompressionBombError` into the same message.
+  - Command lines (`render`, `compose`, `export`): no tracebacks for expected problems; one-line `error:` message and a non-zero exit code; check arguments before drawing.
+  - Window: a global exception handler writes the error and its traceback to a log file and tells the user in the window (a message, not a stack), at most once every few seconds, so one bug cannot bury the screen. The log is at the application data folder; tests use a temporary file.
+  - Tests: a regression test for every finding; a permanent seeded random-operation test of the window (state, Editor and Display must stay consistent and no exception may escape); command-line tests that fail on any traceback; close the leaked file.
+- Files:
+  - changed: `core/project.py`, `core/fonts.py`, `core/compose.py`, `core/render.py`, `core/export.py`, `ui/editor_panel.py`, `ui/state.py`, `ui/main_window.py`, `tests/test_compose.py` (close the file), `pyproject.toml` and `__init__.py` (0.6.0), README, roadmap, both logs
+  - new: `ui/crash_guard.py`, `tests/test_robustness.py`, `tests/ui/test_crash_guard.py`, `tests/ui/test_fuzz_window.py`
+- No new dependencies.
+- Expected outcome: the two probes report no crash and no uncaught exception; every bad input gives one clear sentence; a clean clone installs and passes all tests; the real window starts and survives the random-operation run.
+- Not in scope: new features; the paper test (user's, later); a cancellable render; moving the printer lookup off the main thread; reserved Windows file names.
+
+**Problems** (expected, to check)
+- Tighter limits can reject a project that worked before. Limits are chosen to match what the Editor already allowed, so a file made in the window stays valid; a hand-made file outside them now gets a clear message instead of a later crash. Checked by running every existing test and the demo project.
+- Reading a template with its EXIF rotation changes what a rotated photo renders as. That is the intended fix, and it is tested.
+- Several fixes touch the same files, so a change in one limit can break an existing test that used an extreme value; each such case is recorded.
+
+**Solutions**
+- To be filled in after implementation and testing.
+
+**Next Steps**
+- The user's paper test, then 1.0.0 if it passes (fix what it shows as 0.6.1).
+- After 1.0.0, 2.0.0: UI style, format and layout, and more features (the roadmap's 1.1.0 to 2.0.0 list will be revisited then).

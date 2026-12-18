@@ -103,18 +103,22 @@ Type text, choose a font and a template, see a handwritten-looking page, and pri
 | 0.3.0 | Templates and zones | image template, multiply blend, zones, Project JSON, `compose.py` added to the architecture | completed |
 | 0.4.0 | GUI | Display + Editor, drag-a-box zones, live re-render on a background thread; render speed fixed first | completed (a change shows after about 1.1 s on the demo page) |
 | 0.5.0 | Export and print | PNG, PDF at 300 DPI, print dialog, calibration page, margin and scale offsets | built and tested; paper test pending (user) |
+| 0.6.0 | Stabilisation | no new features: find what breaks (odd input, huge sizes, bad files, window abuse, clean install) and fix it; one set of limits; errors that say what is wrong; a crash log | in progress (plan in dev log) |
 
 **Dependencies**
 Pillow, pytest, PySide6 (approved), img2pdf (approved).
 
 **Progress**
-In progress: 5 of 6 stages completed (0.0.1, 0.1.0, 0.2.0, 0.3.0, 0.4.0). The sixth, 0.5.0, is built and tested but not complete: the paper test (print the calibration page, then a form, and check on a real printer) has not been done.
+In progress: 5 of 7 stages completed (0.0.1, 0.1.0, 0.2.0, 0.3.0, 0.4.0). 0.5.0 is built and tested but not complete: the paper test (print the calibration page, then a form, and check on a real printer) has not been done; the user will do it later. 0.6.0 (stabilisation) is in progress.
+
+User direction, 2026-12-18: 1.0.0 means the basic functions work and the program runs without many errors. 2.0.0 is to move on to the UI style, the format and layout, and more features; the contents listed for 1.1.0 to 2.0.0 in section 7 will be revisited when 1.0.0 is reached and are not changed now.
 
 **Completion Criteria**
 - A scanned form plus several zones renders with each text inside its box.
 - Same seed gives the same page; different seeds look different but believable.
 - A printed form's text lands inside the printed boxes, checked on paper.
 - All tests pass; docs and logs are up to date; pushed.
+- No crash and no uncaught exception when the program is given odd input or used in odd ways (0.6.0 probes); a clean clone installs and passes all tests.
 
 ## 7. Milestone 2.0.0: Manage and polish
 
