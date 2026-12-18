@@ -106,6 +106,7 @@ class ZoneItem(QGraphicsRectItem):
         if event.button() != Qt.MouseButton.LeftButton:
             event.ignore()
             return
+        self._view.setFocus()  # so the keyboard (Delete) acts on this zone
         self._mode = self.region(event.pos())
         self._start, self._orig, self._moved = event.scenePos(), QRectF(self.rect()), False
         self._view.zone_clicked.emit(self.name)
@@ -144,6 +145,7 @@ class ZoneItem(QGraphicsRectItem):
 class DisplayView(QGraphicsView):
     zone_drawn = Signal(float, float, float, float)  # x, y, width, height in mm
     zone_clicked = Signal(object)  # zone name, or None for empty space
+    zone_delete_requested = Signal(str)  # the user pressed Delete or Backspace with this zone selected
     zone_changed = Signal(str, float, float, float, float)  # name, x, y, width, height in mm
     cursor_moved = Signal(float, float)  # pointer position in mm
 
@@ -262,6 +264,13 @@ class DisplayView(QGraphicsView):
     def zoom_100(self) -> None:
         self._fit_mode = False
         self.resetTransform()
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802
+        if event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace) and self._selected is not None:
+            self.zone_delete_requested.emit(self._selected)  # the window decides (it may ask first)
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def zoom_by(self, factor: float) -> None:
         self._fit_mode = False

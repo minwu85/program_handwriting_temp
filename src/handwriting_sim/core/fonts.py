@@ -2,6 +2,7 @@
 
 import os
 import sys
+from collections import Counter
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -70,3 +71,31 @@ def load_font(path: str | Path | None, size_px: float) -> ImageFont.FreeTypeFont
         return ImageFont.truetype(str(font_path), size_px)
     except OSError as error:
         raise OSError(f"Cannot use the font file {font_path.name}: {error} (is it a real .ttf, .otf or .ttc font?)") from error
+
+
+def font_label(path: str | Path) -> str:
+    """A readable name for a font file: "Family Style" (for example "Arial Bold").
+
+    Uses the names stored inside the font. If the file cannot be read, or has no name, the file
+    name without its ending is used, so a font is never left out of a list because of this.
+    """
+    path = Path(path)
+    try:
+        family, style = ImageFont.truetype(str(path), 12).getname()
+    except (OSError, ValueError):
+        return path.stem
+    family, style = (family or "").strip(), (style or "").strip()
+    if not family:
+        return path.stem
+    return f"{family} {style}" if style else family
+
+
+def describe_fonts(fonts: Iterable[tuple[str, Path]]) -> list[tuple[str, Path]]:
+    """``find_fonts()`` output with readable names, sorted by name (ignoring case).
+
+    Two fonts with the same name are told apart by adding the file name: "Arial Bold (arialbd.ttf)".
+    """
+    labelled = [(font_label(path), Path(path)) for _name, path in fonts]
+    counts = Counter(label.lower() for label, _path in labelled)
+    named = [(f"{label} ({path.name})" if counts[label.lower()] > 1 else label, path) for label, path in labelled]
+    return sorted(named, key=lambda item: (item[0].lower(), str(item[1])))

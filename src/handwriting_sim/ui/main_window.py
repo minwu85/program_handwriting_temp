@@ -74,6 +74,7 @@ class MainWindow(QMainWindow):
         s.error.connect(lambda message: self.statusBar().showMessage(message, 10000))
         d.view.zone_drawn.connect(self._zone_drawn)
         d.view.zone_clicked.connect(s.select)
+        d.view.zone_delete_requested.connect(self.request_delete_zone)
         d.view.zone_changed.connect(s.set_zone_box)
         d.view.cursor_moved.connect(lambda x, y: self.cursor_label.setText(f"{x:.1f} mm, {y:.1f} mm"))
         m.rendered.connect(self._rendered)
@@ -178,6 +179,26 @@ class MainWindow(QMainWindow):
     def choose_export_path(self) -> Path | None:
         path, _filter = QFileDialog.getSaveFileName(self, "Export PNG", "", "PNG image (*.png)")
         return Path(path) if path else None
+
+    def confirm_delete_zone(self, name: str) -> bool:
+        """Ask before throwing away a zone that holds text (there is no undo yet)."""
+        answer = QMessageBox.question(
+            self,
+            TITLE,
+            f"Delete zone {name!r} and its text?\nThis cannot be undone.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        return answer == QMessageBox.StandardButton.Yes
+
+    def request_delete_zone(self, name: str) -> bool:
+        """Delete a zone on the user's request (the Delete key): ask first if it has text."""
+        zone = self.state.zone(name)
+        if zone is None:
+            return False
+        if zone.text.strip() and not self.confirm_delete_zone(name):
+            return False
+        return self.state.delete_zone(name)
 
     def ask_discard(self) -> str:
         """Called when unsaved changes would be lost. Returns 'save', 'discard' or 'cancel'."""
@@ -347,16 +368,16 @@ class MainWindow(QMainWindow):
             event.ignore()
 
 
-def main(argv: list[str] | None = None) -> int:
-    argv = list(sys.argv if argv is None else argv)
-    app = QApplication.instance() or QApplication(argv)
+def main(project: str | None = None) -> int:
+    """Run the window. ``project`` is an optional project file to open at the start."""
+    app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName("handwriting-sim")  # fixed: it names the data folder (settings, error log)
     app.setApplicationVersion(handwriting_sim.__version__)
     window = MainWindow()
     guard = CrashGuard(window)  # unexpected errors are logged and shown, not silent
     guard.install()
-    if len(argv) > 1:
-        window.state.open(argv[1])
+    if project:
+        window.state.open(project)  # a problem is shown in the status bar; the window still opens
     window.show()
     try:
         return app.exec()

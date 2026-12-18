@@ -13,6 +13,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QCheckBox,
     QColorDialog,
+    QCompleter,
     QComboBox,
     QDoubleSpinBox,
     QFileDialog,
@@ -31,7 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from handwriting_sim.core.fonts import find_fonts
+from handwriting_sim.core.fonts import describe_fonts, find_fonts
 from handwriting_sim.core.project import (
     DPI_MAX,
     DPI_MIN,
@@ -68,8 +69,11 @@ def blocked(*widgets):
 
 @lru_cache(maxsize=1)
 def available_fonts() -> tuple[tuple[str, str], ...]:
-    """(name, path) of the fonts on this machine plus the project's assets/fonts folder."""
-    return tuple((name, str(path)) for name, path in find_fonts([Path("assets") / "fonts"]))
+    """(readable name, path) of the fonts on this machine plus the project's assets/fonts folder.
+
+    Reading the names of about 400 fonts takes about a second, so it is done once, the first time
+    the list is needed, and kept for the session."""
+    return tuple((name, str(path)) for name, path in describe_fonts(find_fonts([Path("assets") / "fonts"])))
 
 
 def _spin(low: float, high: float, step: float = 0.1, decimals: int = 1, suffix: str = "") -> QDoubleSpinBox:
@@ -83,7 +87,7 @@ def _spin(low: float, high: float, step: float = 0.1, decimals: int = 1, suffix:
 
 
 class FontChooser(QWidget):
-    """A list of the fonts on this machine, plus a button to pick any font file."""
+    """The fonts on this machine by name, searchable (type part of a name), plus a button to pick any font file."""
 
     changed = Signal(object)  # font file path (text) or None for the built-in font
 
@@ -91,22 +95,49 @@ class FontChooser(QWidget):
         super().__init__()
         self.combo = QComboBox()
         self.combo.setMinimumWidth(150)
+        self.combo.setEditable(True)  # type to search; the list shows names that contain what was typed
+        self.combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
         self.combo.addItem(BUILT_IN, None)
         for name, path in available_fonts():
             self.combo.addItem(name, path)
+            self.combo.setItemData(self.combo.count() - 1, path, Qt.ItemDataRole.ToolTipRole)
+        completer = self.combo.completer()
+        completer.setFilterMode(Qt.MatchFlag.MatchContains)
+        completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+        self.combo.lineEdit().setPlaceholderText("Type to search the fonts")
         self.browse = QPushButton("Browse…")
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.combo, 1)
         layout.addWidget(self.browse)
-        self.combo.activated.connect(lambda _i: self.changed.emit(self.combo.currentData()))
-        self.browse.clicked.connect(self._browse)
+        self._current: str | None = None  # the font path last shown or reported
         self._custom_index: int | None = None
+        self.combo.activated.connect(self._picked)
+        self.combo.lineEdit().editingFinished.connect(self._typed)
+        self.browse.clicked.connect(self._browse)
+
+    def _picked(self, _index: int) -> None:
+        """The user chose an entry from the list or from the search suggestions."""
+        path = self.combo.currentData()
+        if path != self._current:
+            self._current = path
+            self.changed.emit(path)
+
+    def _typed(self) -> None:
+        """The user finished typing: an exact name selects that font, anything else is put back."""
+        index = self.combo.findText(self.combo.currentText().strip(), Qt.MatchFlag.MatchFixedString)
+        if index >= 0:
+            self.combo.setCurrentIndex(index)
+            self._picked(index)
+        else:
+            self.combo.setEditText(self.combo.itemText(self.combo.currentIndex()))  # keep showing the real font
 
     def _browse(self) -> None:
         path, _filter = QFileDialog.getOpenFileName(self, "Choose a font file", "", FONT_FILTER)
         if path:
             self.set_font(path)
+            self._current = path
             self.changed.emit(path)
 
     def set_font(self, path: str | None) -> None:
@@ -120,6 +151,7 @@ class FontChooser(QWidget):
                 self.combo.insertItem(1, f"Custom: {Path(path).name}", path)
                 self._custom_index, index = 1, 1
             self.combo.setCurrentIndex(index)
+        self._current = path
 
     def font(self) -> str | None:
         return self.combo.currentData()

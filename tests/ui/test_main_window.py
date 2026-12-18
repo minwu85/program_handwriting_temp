@@ -244,5 +244,5 @@ def test_a_missing_pyside6_gives_a_friendly_message_and_exit_code_1(monkeypatch,
     monkeypatch.delitem(sys.modules, "handwriting_sim.ui.main_window")  # force a fresh import...
     for name in [n for n in sys.modules if n == "PySide6" or n.startswith("PySide6.")]:
         monkeypatch.setitem(sys.modules, name, None)  # ...that cannot find PySide6 at all
-    assert entry.run() == 1
+    assert entry.run([]) == 1
     assert "pip install" in capsys.readouterr().err
