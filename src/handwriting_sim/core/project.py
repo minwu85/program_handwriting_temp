@@ -5,7 +5,9 @@ error messages, because until the window exists (0.4.0) these files are edited
 by hand.
 """
 
+import codecs
 import json
+import math
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
@@ -14,6 +16,18 @@ from PIL import ImageColor
 FORMAT_VERSION = 1
 VALIGNS = ("top", "middle")
 EDGE_TOLERANCE_MM = 0.5  # a zone may poke this far past the page edge (rounding)
+
+# The limits of every value, in one place. The window's input boxes take their ranges from
+# these same constants, so a file and the window can never disagree about what is allowed.
+DPI_MIN, DPI_MAX = 50, 1200
+PAGE_MM_MIN, PAGE_MM_MAX = 20.0, 2000.0
+MAX_PAGE_PIXELS = 150_000_000  # A4 at 1200 DPI is 139 million
+SIZE_PT_MIN, SIZE_PT_MAX = 1.0, 200.0
+LINE_SPACING_MIN, LINE_SPACING_MAX = 0.5, 5.0
+JITTER_MAX = 3.0
+SEED_MAX = 2**31 - 1
+ZONE_MIN_MM = 0.1
+MM_PER_INCH = 25.4
 
 _TOP_KEYS = {"version", "page", "template", "seed", "style", "zones"}
 _PAGE_KEYS = {"width_mm", "height_mm", "dpi"}
@@ -79,12 +93,18 @@ class Project:
 
     def validate(self) -> None:
         """Raise ValueError with a clear message if anything is wrong."""
-        _positive(self.page_width_mm, "page width_mm")
-        _positive(self.page_height_mm, "page height_mm")
-        if not _is_int(self.dpi) or self.dpi <= 0:
-            raise ValueError("page dpi must be a whole number above 0")
-        if not _is_int(self.seed):
-            raise ValueError("seed must be a whole number")
+        _in_range(self.page_width_mm, PAGE_MM_MIN, PAGE_MM_MAX, "page width_mm", " mm")
+        _in_range(self.page_height_mm, PAGE_MM_MIN, PAGE_MM_MAX, "page height_mm", " mm")
+        if not _is_int(self.dpi) or not DPI_MIN <= self.dpi <= DPI_MAX:
+            raise ValueError(f"page dpi must be a whole number from {DPI_MIN} to {DPI_MAX}")
+        pixels = round(self.page_width_mm / MM_PER_INCH * self.dpi) * round(self.page_height_mm / MM_PER_INCH * self.dpi)
+        if pixels > MAX_PAGE_PIXELS:
+            raise ValueError(
+                f"the page would be {pixels / 1e6:.0f} million pixels at this size and dpi; "
+                f"the most allowed is {MAX_PAGE_PIXELS // 1_000_000} million. Lower the dpi or the page size"
+            )
+        if not _is_int(self.seed) or not 0 <= self.seed <= SEED_MAX:
+            raise ValueError(f"seed must be a whole number from 0 to {SEED_MAX}")
         if self.template is not None and not isinstance(self.template, str):
             raise ValueError("template must be a file path (text) or null")
         _check_style(vars(self.style), "style")
@@ -104,8 +124,9 @@ class Project:
         for label, value in (("x_mm", zone.x_mm), ("y_mm", zone.y_mm)):
             if not _is_number(value) or value < -EDGE_TOLERANCE_MM:
                 raise ValueError(f"{where}: {label} must be a number, 0 or more")
-        _positive(zone.width_mm, f"{where}: width_mm")
-        _positive(zone.height_mm, f"{where}: height_mm")
+        for label, value in (("width_mm", zone.width_mm), ("height_mm", zone.height_mm)):
+            if not _is_number(value) or value < ZONE_MIN_MM:
+                raise ValueError(f"{where}: {label} must be a number, at least {ZONE_MIN_MM:g}")
         if zone.x_mm + zone.width_mm > self.page_width_mm + EDGE_TOLERANCE_MM:
             raise ValueError(f"{where} sticks out past the right edge of the page")
         if zone.y_mm + zone.height_mm > self.page_height_mm + EDGE_TOLERANCE_MM:
@@ -117,8 +138,8 @@ class Project:
         if not isinstance(zone.style, dict):
             raise ValueError(f"{where}: style must be an object")
         _check_style(zone.style, f"{where} style")
-        if zone.seed is not None and not _is_int(zone.seed):
-            raise ValueError(f"{where}: seed must be a whole number or null")
+        if zone.seed is not None and (not _is_int(zone.seed) or not 0 <= zone.seed <= SEED_MAX):
+            raise ValueError(f"{where}: seed must be a whole number from 0 to {SEED_MAX}, or null")
 
     # ----- JSON -----
 
@@ -199,12 +220,33 @@ def save_project(project: Project, path: str | Path) -> None:
     path.write_text(text + "\n", encoding="utf-8")
 
 
+def _decode_json_bytes(raw: bytes, name: str) -> str:
+    """Text of a project file: UTF-8 (with or without a BOM) or UTF-16 (what PowerShell's ``>`` writes)."""
+    if raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        encoding = "utf-16"
+    elif raw.startswith(codecs.BOM_UTF8):
+        encoding = "utf-8-sig"
+    else:
+        encoding = "utf-8"
+    try:
+        return raw.decode(encoding)
+    except UnicodeDecodeError as error:
+        raise ValueError(f"{name} is not a text file in UTF-8 (save it as UTF-8): {error.reason}") from error
+
+
+def _reject_constant(constant: str):
+    raise ValueError(f"{constant} is not allowed in a project file (use a normal number)")
+
+
 def load_project(path: str | Path) -> Project:
     path = Path(path)
+    text = _decode_json_bytes(path.read_bytes(), path.name)
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(text, parse_constant=_reject_constant)
     except json.JSONDecodeError as error:
         raise ValueError(f"{path.name} is not valid JSON: {error}") from error
+    except RecursionError:
+        raise ValueError(f"{path.name} is nested too deeply to be a project file") from None
     return Project.from_dict(data, base_dir=path.resolve().parent)
 
 
@@ -212,16 +254,19 @@ def load_project(path: str | Path) -> Project:
 
 
 def _is_number(value: object) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
+    """A real, finite number (not NaN, not infinity, not a bool)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    return isinstance(value, int) or math.isfinite(value)
 
 
 def _is_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _positive(value: object, label: str) -> None:
-    if not _is_number(value) or value <= 0:
-        raise ValueError(f"{label} must be a number above 0")
+def _in_range(value: object, low: float, high: float, label: str, unit: str = "") -> None:
+    if not _is_number(value) or not low <= value <= high:
+        raise ValueError(f"{label} must be a number from {low:g} to {high:g}{unit}")
 
 
 def _keys(data: dict, allowed: set[str], required: set[str], where: str) -> None:
@@ -240,12 +285,12 @@ def _check_style(values: dict, where: str) -> None:
     if "font_path" in values and values["font_path"] is not None:
         if not isinstance(values["font_path"], str):
             raise ValueError(f"{where}: font_path must be a file path (text) or null")
-    for key in ("size_pt", "line_spacing"):
-        if key in values:
-            _positive(values[key], f"{where}: {key}")
+    if "size_pt" in values:
+        _in_range(values["size_pt"], SIZE_PT_MIN, SIZE_PT_MAX, f"{where}: size_pt", " pt")
+    if "line_spacing" in values:
+        _in_range(values["line_spacing"], LINE_SPACING_MIN, LINE_SPACING_MAX, f"{where}: line_spacing")
     if "jitter" in values:
-        if not _is_number(values["jitter"]) or values["jitter"] < 0:
-            raise ValueError(f"{where}: jitter must be a number, 0 or more")
+        _in_range(values["jitter"], 0, JITTER_MAX, f"{where}: jitter")
     if "ink" in values:
         try:
             if not isinstance(values["ink"], str):

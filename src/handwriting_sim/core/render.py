@@ -16,6 +16,17 @@ from PIL import Image, ImageColor, ImageDraw
 from handwriting_sim.core.fonts import load_font
 from handwriting_sim.core.jitter import Jitter
 from handwriting_sim.core.layout import wrap_text
+from handwriting_sim.core.project import (
+    DPI_MAX,
+    DPI_MIN,
+    JITTER_MAX,
+    LINE_SPACING_MAX,
+    LINE_SPACING_MIN,
+    PAGE_MM_MAX,
+    SEED_MAX,
+    SIZE_PT_MAX,
+    SIZE_PT_MIN,
+)
 
 MM_PER_INCH = 25.4
 PT_PER_INCH = 72.0
@@ -197,14 +208,32 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, help="Repeat a look. Default: random (it is printed).")
     args = parser.parse_args(argv)
 
-    if args.file:
-        text = Path(args.file).read_text(encoding="utf-8")
-    elif args.text is not None:
-        text = args.text
-    else:
-        parser.error("give some text, or --file")
+    # The same limits as a project file, so a bad value gives a clear sentence, not a crash later.
+    for flag, value, low, high in (
+        ("--size", args.size, SIZE_PT_MIN, SIZE_PT_MAX),
+        ("--line-spacing", args.line_spacing, LINE_SPACING_MIN, LINE_SPACING_MAX),
+        ("--margin-mm", args.margin_mm, 0, PAGE_MM_MAX / 2),
+        ("--dpi", args.dpi, DPI_MIN, DPI_MAX),
+        ("--jitter", args.jitter, 0, JITTER_MAX),
+    ):
+        if not low <= value <= high:  # also false for NaN
+            parser.error(f"{flag} must be a number from {low:g} to {high:g}")
+    if args.seed is not None and not 0 <= args.seed <= SEED_MAX:
+        parser.error(f"--seed must be a whole number from 0 to {SEED_MAX}")
+    if not Path(args.out).suffix:
+        parser.error(f"--out must be a file name that ends in .png, not {args.out!r}")
 
-    seed = args.seed if args.seed is not None else random.SystemRandom().randrange(2**31)
+    try:
+        if args.file:
+            text = Path(args.file).read_text(encoding="utf-8")
+        elif args.text is not None:
+            text = args.text
+        else:
+            parser.error("give some text, or --file")
+    except (OSError, ValueError) as error:  # a missing or unreadable file, or not UTF-8 text
+        parser.exit(1, f"error: cannot read the text file: {error}\n")
+
+    seed = args.seed if args.seed is not None else random.SystemRandom().randrange(SEED_MAX + 1)
     if args.jitter > 0:
         print(f"seed: {seed}", file=sys.stderr)
 
@@ -219,10 +248,11 @@ def main(argv: list[str] | None = None) -> int:
             jitter=args.jitter,
             seed=seed,
         )
-    except (FileNotFoundError, ValueError) as error:
+        paths = save_pages(pages, args.out, args.dpi)
+    except (OSError, ValueError) as error:  # includes a missing font and an output that cannot be written
         parser.exit(1, f"error: {error}\n")
 
-    for path in save_pages(pages, args.out, args.dpi):
+    for path in paths:
         print(path)
     return 0
 

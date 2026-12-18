@@ -10,7 +10,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageColor, UnidentifiedImageError
+from PIL import Image, ImageChops, ImageColor, ImageOps, UnidentifiedImageError
 
 from handwriting_sim.core.fonts import load_font
 from handwriting_sim.core.jitter import Jitter
@@ -24,6 +24,8 @@ from handwriting_sim.core.render import MM_PER_INCH, PT_PER_INCH, FontCache, dra
 ASCENT_EM = 0.8
 DESCENT_EM = 0.25
 SHAPE_TOLERANCE = 0.02  # template and page may differ in shape by 2 percent
+MAX_TEMPLATE_PIXELS = 100_000_000  # A4 at about 1300 DPI; bigger is never needed and is slow
+EXIF_ORIENTATION = 0x0112
 
 
 @dataclass
@@ -95,13 +97,41 @@ def _draw_zone(project: Project, layer, zone: Zone, style: Style, variation: Jit
     return len(lines) > fit
 
 
+def _too_large(path: Path, pixels: int) -> ValueError:
+    return ValueError(
+        f"Template image {path.name} is too large ({pixels / 1e6:.0f} million pixels; "
+        f"the most allowed is {MAX_TEMPLATE_PIXELS // 1_000_000} million). Scan or save it at a lower resolution"
+    )
+
+
+def read_template_size(path: str | Path) -> tuple[int, int]:
+    """Width and height of an image as it will be used: a phone photo's EXIF rotation is taken
+    into account. Reads only the file header, so it is fast even for a big scan."""
+    path = Path(path)
+    try:
+        with Image.open(path) as opened:
+            width, height = opened.size
+            if opened.getexif().get(EXIF_ORIENTATION, 1) in (5, 6, 7, 8):  # turned a quarter
+                width, height = height, width
+    except Image.DecompressionBombError:
+        raise ValueError(f"Template image {path.name} is far too large (a decompression-bomb guard stopped it)") from None
+    except (UnidentifiedImageError, OSError) as error:
+        raise ValueError(f"Cannot read template image {path.name}: {error}") from error
+    if width * height > MAX_TEMPLATE_PIXELS:
+        raise _too_large(path, width * height)
+    return width, height
+
+
 def _load_template(project: Project, size: tuple[int, int]) -> Image.Image:
     path = project.resolve(project.template)
     if not path.is_file():
         raise FileNotFoundError(f"Template image not found: {path}")
+    read_template_size(path)  # refuses unreadable and over-large images before decoding them
     try:
         with Image.open(path) as opened:
-            image = opened.convert("RGBA")
+            image = ImageOps.exif_transpose(opened).convert("RGBA")  # a phone photo is turned upright
+    except Image.DecompressionBombError:
+        raise ValueError(f"Template image {path.name} is far too large") from None
     except (UnidentifiedImageError, OSError) as error:
         raise ValueError(f"Cannot read template image {path.name}: {error}") from error
 
@@ -129,12 +159,13 @@ def main(argv: list[str] | None = None) -> int:
     try:
         project = load_project(args.project)
         result = render_project(project)
-    except (FileNotFoundError, ValueError) as error:
+        out = Path(args.out)
+        if not out.suffix:
+            raise ValueError(f"--out must be a file name that ends in .png, not {args.out!r}")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        result.page.save(out, dpi=(project.dpi, project.dpi))
+    except (OSError, ValueError) as error:  # includes missing files, folders given as files, bad images
         parser.exit(1, f"error: {error}\n")
-
-    out = Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    result.page.save(out, dpi=(project.dpi, project.dpi))
     for name in result.overflow:
         print(f"warning: the text for zone {name!r} does not all fit and was cut", file=sys.stderr)
     print(out)

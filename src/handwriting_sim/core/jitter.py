@@ -35,8 +35,8 @@ class Jitter:
     """A seeded source of variation. Same seed and strength give the same values."""
 
     def __init__(self, seed: int = 0, strength: float = 1.0):
-        if strength < 0:
-            raise ValueError("jitter strength must be 0 or more")
+        if not strength >= 0 or strength == float("inf"):  # also rejects NaN
+            raise ValueError("jitter strength must be 0 or more (and a real number)")
         self.strength = strength
         self._rng = random.Random(seed)
 

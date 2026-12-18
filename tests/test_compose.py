@@ -185,7 +185,9 @@ def test_cli_writes_a_png(tmp_path, capsys):
     path = write_project(tmp_path, [Zone("Name", 40, 50, 100, 10, text="Jane")])
     out = tmp_path / "out" / "page.png"
     assert main([path, "--out", str(out)]) == 0
-    assert out.exists() and Image.open(out).size == PAGE
+    assert out.exists()
+    with Image.open(out) as saved:  # closed again, so no file is left open
+        assert saved.size == PAGE
     assert str(out) in capsys.readouterr().out
 
 
@@ -194,7 +196,8 @@ def test_cli_relative_template_is_found_next_to_the_project(tmp_path):
     path = write_project(tmp_path, [], template="form.png")
     out = tmp_path / "page.png"
     assert main([path, "--out", str(out)]) == 0
-    assert Image.open(out).getpixel((5, 300)) == (0, 0, 0)
+    with Image.open(out) as saved:
+        assert saved.getpixel((5, 300)) == (0, 0, 0)
 
 
 def test_cli_warns_about_overflow(tmp_path, capsys):

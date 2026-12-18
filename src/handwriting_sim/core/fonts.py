@@ -8,6 +8,7 @@ from pathlib import Path
 from PIL import ImageFont
 
 FONT_EXTENSIONS = {".ttf", ".otf", ".ttc"}
+MIN_FONT_PX = 1.0  # FreeType cannot load a font smaller than one pixel
 
 
 def default_font_dirs() -> list[Path]:
@@ -58,9 +59,14 @@ def load_font(path: str | Path | None, size_px: float) -> ImageFont.FreeTypeFont
     ``path=None`` gives Pillow's built-in default font, so the program still
     works before the user has added any font.
     """
+    if not size_px >= MIN_FONT_PX:  # also catches NaN; a smaller font cannot be drawn at all
+        size_px = MIN_FONT_PX
     if path is None:
         return ImageFont.load_default(size_px)
     font_path = Path(path)
     if not font_path.is_file():
         raise FileNotFoundError(f"Font file not found: {font_path}")
-    return ImageFont.truetype(str(font_path), size_px)
+    try:
+        return ImageFont.truetype(str(font_path), size_px)
+    except OSError as error:
+        raise OSError(f"Cannot use the font file {font_path.name}: {error} (is it a real .ttf, .otf or .ttc font?)") from error

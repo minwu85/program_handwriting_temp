@@ -90,10 +90,11 @@ def test_cli_random_seed_is_printed(tmp_path, capsys):
     assert "seed: " in capsys.readouterr().err
 
 
-def test_cli_negative_jitter_exits_with_error(tmp_path):
+def test_cli_negative_jitter_exits_with_error(tmp_path, capsys):
     with pytest.raises(SystemExit) as info:
         main(["Hello", "--jitter", "-1", "--out", str(tmp_path / "x.png")])
-    assert info.value.code == 1
+    assert info.value.code == 2  # a bad argument is reported before anything is drawn
+    assert "--jitter must be a number from 0 to 3" in capsys.readouterr().err
 
 
 def test_margins_too_big_is_an_error():
