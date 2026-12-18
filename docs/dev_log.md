@@ -386,3 +386,34 @@ Workflow for every version: Inspect, Document, Plan, Implement, Test, Update doc
 
 **Next Steps**
 - The user's paper test, then 1.0.0 (fix what it shows as 0.7.1). After 1.0.0: 2.0.0 (UI style, format and layout, more features).
+
+## 0.8.0: No silent wrong output, and undo (2026-12-19)
+
+**Plan**
+- Why: the user again asked to do the paper test later and start the next stage. After 0.7.0 the only open 1.0.0 criterion is the paper test, which only the user can do, so the next stage closes the two remaining gaps in basic use that earlier stages listed as known limitations. Both are about not losing or silently ruining the user's work. No new feature beyond these; the UI style, layout and extra features stay for 2.0.0 as the user decided.
+- Inspect (before this plan): measured on this machine which characters the fonts can draw. Pillow draws a box (the font's "missing glyph") for a character the font lacks, with no error. Ink Free, the font used in the demo, has no Chinese characters, no emoji and no snowman; Segoe Script is the same; the built-in font lacks even "é", "ß" and "€"; Microsoft YaHei has Chinese but no emoji. A project, a README and the dev logs of this project are written partly in Chinese, so a Chinese user will meet this at once: the page comes out with rows of boxes and the program says nothing. A missing glyph is detected reliably by comparing a character's drawing with the drawing of a code point that no font has (U+10FFFF): all fonts tested draw the same "missing" shape for it, and a normal character never matches.
+- Gaps (this stage's work):
+  - G1. Characters the font cannot draw come out as empty boxes with no warning, in the window, the exported file and the command-line tools. The user finds out on paper.
+  - G2. There is no undo. A zone deleted, a text typed over, or a box dragged by mistake cannot be taken back; 0.7.0 added a Delete key, which makes a lost zone easier to cause. Undo was planned for later; with the Delete key it is now a basic safety need.
+- Fixes planned:
+  - G1: `core/fonts.py` gets `missing_characters(font, text)` (the distinct characters, in order of first use, that the font draws as the missing-glyph shape; whitespace and line breaks never count). `render_project` returns them in `RenderResult.missing` (zone name to characters). The window shows them: the status bar after a render says "Zone X: the font cannot draw 中 文 (shown as boxes). Choose another font."; the zone is outlined with a dashed warning in the Display like an overflow; the render banner area stays for overflow as now. The command-line tools print a `warning:` line. Rendering is not stopped: the page is still produced, because the boxes are what would print and the user should see them. Detection draws each distinct character once per render (cheap; measured below in tests).
+  - G2: `ProjectState` keeps a history of project snapshots (up to 100 steps): `undo()`, `redo()`, `can_undo`, `can_redo`, signals so the menu can enable and disable its entries. Quick successive edits of the same thing (typing in one zone's text, dragging a box, moving a spin box or a slider) are one step, not one per keystroke: edits with the same key within 1.5 seconds are merged. Opening or creating a project clears the history. Undo and redo put back the whole project (page, style, zones); the selection is kept if the zone still exists. The "unsaved changes" marker follows the saved state: undoing back to what was saved is clean again; saving marks the current state as saved. Edit menu: Undo (Ctrl+Z) and Redo (Ctrl+Y and Ctrl+Shift+Z). While the cursor is in a text box, Ctrl+Z still belongs to that box's own text undo, so the two do not fight (a test covers it).
+  - Tests: core tests for `missing_characters` (ordinary, accented, Chinese, emoji, spaces, empty, with the built-in font and a real font), `RenderResult.missing`, the CLI warning; state tests for undo and redo of each kind of change, merging, the limit of 100, the clean marker, the history cleared on open and new, refused changes leaving no step; window tests for the menu, the shortcuts, the status message, the Delete key then undo bringing the zone and its text back; the journey test extended with a delete-and-undo step and a missing-character warning step; a mutation check of each new behaviour.
+- Files:
+  - changed: `core/fonts.py`, `core/compose.py`, `ui/state.py`, `ui/main_window.py`, `ui/display_view.py` (warning outline), `ui/render_manager.py` (carry `missing` through), `pyproject.toml` and `__init__.py` (0.8.0), README, roadmap, both logs
+  - new: `tests/test_glyphs.py`, `tests/ui/test_undo.py`
+- No new dependencies.
+- Expected outcome: typing a Chinese name with Ink Free selected is reported at once and by name ("the font cannot draw 中 文"); every edit made in the window can be undone and redone, and a mistaken Delete costs one Ctrl+Z.
+- Not in scope: the paper test (the user's, later); choosing a fallback font automatically (a feature; the warning tells the user what to do); a font that is missing only some variants; undo of file operations (opening, saving); the UI style and layout (2.0.0).
+
+**Problems** (expected, to check)
+- Some fonts may draw their own "missing" shape that differs from U+10FFFF's, or draw the same shape for a real rare character; tested on the fonts on this machine; where the check is wrong the cost is a warning that does not show or shows without need, never a broken page. Documented as a limit.
+- Merging quick edits must not merge two different things or hide a step the user wants (typing in zone A then zone B must stay two steps); the merge key names what is being edited.
+- The text boxes have their own undo; the window's Ctrl+Z must not take the text away from the box in the middle of typing.
+- Keeping 100 full copies of a project is cheap (a project is a few kilobytes of data; the template is a path, not pixels); checked with a large project in a test.
+
+**Solutions**
+- To be filled in after implementation and testing.
+
+**Next Steps**
+- The user's paper test, then 1.0.0 (fix what it shows as 0.8.1). After 1.0.0: 2.0.0 (UI style, format and layout, more features).
