@@ -58,10 +58,12 @@ class ZoneItem(QGraphicsRectItem):
         super().setRect(rect)
         self._label.setPos(rect.topLeft())  # drawn just above the box (see LABEL_LIFT)
 
-    def set_look(self, selected: bool, overflow: bool) -> None:
-        colour = OVERFLOW if overflow else SELECTED if selected else NORMAL
+    def set_look(self, selected: bool, overflow: bool, missing: bool = False) -> None:
+        colour = OVERFLOW if overflow or missing else SELECTED if selected else NORMAL
         pen = QPen(colour, 3 if selected else 2)
         pen.setCosmetic(True)  # the line stays the same width when zoomed
+        if missing and not overflow:
+            pen.setStyle(Qt.PenStyle.DashLine)  # red and dashed: the font cannot draw some characters
         self.setPen(pen)
         fill = QColor(colour)
         fill.setAlpha(45 if selected else 22)
@@ -163,6 +165,7 @@ class DisplayView(QGraphicsView):
         self._zone_mm: dict[str, tuple[float, float, float, float]] = {}  # x, y, w, h in mm
         self._selected: str | None = None
         self._overflow: set[str] = set()
+        self._missing: set[str] = set()
         self._zones_visible = True
         self._draw_start: QPointF | None = None
         self._draw_item: QGraphicsRectItem | None = None
@@ -235,6 +238,10 @@ class DisplayView(QGraphicsView):
         self._overflow = set(names)
         self._refresh_looks()
 
+    def set_missing(self, names) -> None:
+        self._missing = set(names)
+        self._refresh_looks()
+
     def set_zones_visible(self, visible: bool) -> None:
         self._zones_visible = visible
         for item in self._zones.values():
@@ -242,7 +249,7 @@ class DisplayView(QGraphicsView):
 
     def _refresh_looks(self) -> None:
         for name, item in self._zones.items():
-            item.set_look(selected=name == self._selected, overflow=name in self._overflow)
+            item.set_look(selected=name == self._selected, overflow=name in self._overflow, missing=name in self._missing)
 
     def zone_rect_mm(self, name: str) -> tuple[float, float, float, float] | None:
         item = self._zones.get(name)

@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 
 import handwriting_sim
 from handwriting_sim.core.compose import render_project
+from handwriting_sim.core.fonts import describe_missing
 from handwriting_sim.core.export import apply_print_adjust, calibration_page, save_pdf, save_png
 from handwriting_sim.ui.crash_guard import CrashGuard
 from handwriting_sim.ui.display_view import DisplayPanel
@@ -46,6 +47,7 @@ class MainWindow(QMainWindow):
         self.display = DisplayPanel()
         self.editor = EditorPanel(self.state)
         self._render_started = time.perf_counter()
+        self._missing: dict[str, list[str]] = {}
         self.resize(1400, 900)
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -77,6 +79,7 @@ class MainWindow(QMainWindow):
         d.view.zone_delete_requested.connect(self.request_delete_zone)
         d.view.zone_changed.connect(s.set_zone_box)
         d.view.cursor_moved.connect(lambda x, y: self.cursor_label.setText(f"{x:.1f} mm, {y:.1f} mm"))
+        m.missing_found.connect(self._missing_found)
         m.rendered.connect(self._rendered)
         m.failed.connect(self._render_failed)
         m.busy_changed.connect(d.set_busy)
@@ -105,6 +108,13 @@ class MainWindow(QMainWindow):
         self.action_print_adjust = add(file_menu, "Print adjustment…", self.edit_print_adjustment)
         file_menu.addSeparator()
         add(file_menu, "Quit", self.close, "Ctrl+Q")
+        edit_menu = self.menuBar().addMenu("&Edit")
+        # While the cursor is in a text box, Ctrl+Z belongs to that box (Qt gives it the key first).
+        self.action_undo = add(edit_menu, "Undo", self.undo, "Ctrl+Z")
+        self.action_redo = add(edit_menu, "Redo", self.redo)
+        self.action_redo.setShortcuts([QKeySequence("Ctrl+Y"), QKeySequence("Ctrl+Shift+Z")])
+        self.state.history_changed.connect(self._update_history_actions)
+        self._update_history_actions()
         view_menu = self.menuBar().addMenu("&View")
         zones = add(view_menu, "Show zones", self.display.zones_box.setChecked, "Ctrl+L", checkable=True)
         zones.setChecked(True)
@@ -113,6 +123,18 @@ class MainWindow(QMainWindow):
         add(view_menu, "Actual size", self.display.view.zoom_100, "Ctrl+1")
         add(view_menu, "Zoom in", lambda: self.display.view.zoom_by(1.25), "Ctrl+=")
         add(view_menu, "Zoom out", lambda: self.display.view.zoom_by(1 / 1.25), "Ctrl+-")
+
+    def _update_history_actions(self) -> None:
+        self.action_undo.setEnabled(self.state.can_undo)
+        self.action_redo.setEnabled(self.state.can_redo)
+
+    def undo(self) -> None:
+        if not self.state.undo():
+            self.statusBar().showMessage("Nothing to undo.", 3000)
+
+    def redo(self) -> None:
+        if not self.state.redo():
+            self.statusBar().showMessage("Nothing to redo.", 3000)
 
     # ----- showing the state -----
 
@@ -129,6 +151,8 @@ class MainWindow(QMainWindow):
         self._show_zones()
         self.display.view.set_selected(self.state.selected)
         self.display.view.set_overflow([])
+        self.display.view.set_missing([])
+        self._missing = {}
         self.display.set_error(None)
         self.display.view.fit()
         self._update_title()
@@ -143,12 +167,21 @@ class MainWindow(QMainWindow):
         self._render_started = time.perf_counter()
         self.manager.request(self.state.project)
 
+    def _missing_found(self, missing) -> None:
+        self._missing = dict(missing)
+        self.display.view.set_missing(self._missing)
+
+    def _missing_message(self) -> str:
+        return "; ".join(describe_missing(name, chars) for name, chars in self._missing.items())
+
     def _rendered(self, image, overflow) -> None:
         self.display.view.set_image(image)
         self.display.view.set_overflow(overflow)
         self.display.set_error(None)
         took = time.perf_counter() - self._render_started
-        if overflow:
+        if self._missing:  # a page that prints boxes is worse than one that is cut, so say it first
+            self.statusBar().showMessage(self._missing_message(), 15000)
+        elif overflow:
             self.statusBar().showMessage(f"The text does not all fit in: {', '.join(overflow)}", 10000)
         else:
             self.statusBar().showMessage(f"Page updated ({took:.2f} s)", 4000)
@@ -346,7 +379,10 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(f"Could not print: {problem}", 10000)
             return False
         sent = self._send_to_printer(page, "the page")
-        if sent and result.overflow:
+        if sent and result.missing:
+            problem = "; ".join(describe_missing(name, chars) for name, chars in result.missing.items())
+            self.statusBar().showMessage(f"Printed, but {problem}", 15000)
+        elif sent and result.overflow:
             self.statusBar().showMessage(f"Printed, but the text does not all fit in: {', '.join(result.overflow)}", 10000)
         return sent
 

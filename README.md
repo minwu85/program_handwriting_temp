@@ -17,7 +17,7 @@ A small Python program that turns typed text into a page that looks handwritten,
 
 ## Status
 
-Version 0.7.0, early development. A window (Display on the left, Editor on the right) lets you open or create a form project, draw boxes (zones) on it with the mouse, type text into each, choose a font and style, and watch the handwritten page update. Command-line tools do the same without the window. You can export a PNG or a PDF (real page size, 300 DPI), print, and print a calibration page to correct a printer that prints slightly off or small. Printing has been tested up to a PDF; it has **not** yet been checked on paper.
+Version 0.8.0, early development. A window (Display on the left, Editor on the right) lets you open or create a form project, draw boxes (zones) on it with the mouse, type text into each, choose a font and style, and watch the handwritten page update. Command-line tools do the same without the window. You can export a PNG or a PDF (real page size, 300 DPI), print, and print a calibration page to correct a printer that prints slightly off or small. Printing has been tested up to a PDF; it has **not** yet been checked on paper.
 
 Try it (Windows, PowerShell):
 
@@ -31,7 +31,7 @@ python -m handwriting_sim output\demo\project.json
 
 If PowerShell says that running scripts is disabled, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` first (it lasts only for that window), or skip the activation line and start Python as `.venv\Scripts\python.exe` instead of `python`. `python -m handwriting_sim --help` shows the options and `--version` the version.
 
-The window needs PySide6 (installed by `.[dev]`, or by `.[gui]` alone). In it: drag on the page to draw a zone, drag a zone to move it, drag its corner to resize it, Ctrl + mouse wheel to zoom, middle button to pan. A zone drawn in red means its text does not fit. Select a zone and press Delete to remove it (you are asked first if it has text; there is no undo yet). In the Style tab, click the font box and type part of a font's name (for example "free") to search the fonts installed on this computer. File menu: New from template image, Open, Save, Save As, Export PNG, Export PDF, Print, Print calibration page, Print adjustment. Pages update about a second after each change.
+The window needs PySide6 (installed by `.[dev]`, or by `.[gui]` alone). In it: drag on the page to draw a zone, drag a zone to move it, drag its corner to resize it, Ctrl + mouse wheel to zoom, middle button to pan. A zone drawn in red means its text does not fit. Select a zone and press Delete to remove it (you are asked first if it has text). Edit → Undo (Ctrl+Z) and Redo (Ctrl+Y) take back and restore any change, up to 100 steps. If the font cannot draw a character (for example Chinese in Ink Free), the status bar names it, the zone is outlined with a red dashed line, and the command-line tools print a warning: such characters would print as empty boxes, so choose a font that has them. In the Style tab, click the font box and type part of a font's name (for example "free") to search the fonts installed on this computer. File menu: New from template image, Open, Save, Save As, Export PNG, Export PDF, Print, Print calibration page, Print adjustment. Pages update about a second after each change.
 
 ### Limits, errors and the error log
 

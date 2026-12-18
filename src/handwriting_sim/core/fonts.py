@@ -99,3 +99,43 @@ def describe_fonts(fonts: Iterable[tuple[str, Path]]) -> list[tuple[str, Path]]:
     counts = Counter(label.lower() for label, _path in labelled)
     named = [(f"{label} ({path.name})" if counts[label.lower()] > 1 else label, path) for label, path in labelled]
     return sorted(named, key=lambda item: (item[0].lower(), str(item[1])))
+
+
+_NO_SUCH_CHARACTER = "\U0010FFFF"  # a code point no font has: it is drawn as the font's "missing" shape
+
+
+def missing_characters(font, text: str) -> list[str]:
+    """The different characters in ``text`` that ``font`` cannot draw, in order of first use.
+
+    Pillow draws a box (the font's "missing glyph") for such a character and says nothing, so a
+    page can come out full of boxes without any error. The test: a character the font lacks is drawn
+    exactly like a code point that no font has. Spaces and other white space never count. If the
+    font draws nothing at all for a missing character, it cannot be told apart, and nothing is
+    reported rather than something wrong.
+    """
+    try:
+        missing_shape = bytes(font.getmask(_NO_SUCH_CHARACTER))
+    except (OSError, ValueError):
+        return []
+    if not any(missing_shape):
+        return []
+    found: list[str] = []
+    for char in dict.fromkeys(text):
+        if char.isspace() or not char.isprintable():
+            continue
+        try:
+            if bytes(font.getmask(char)) == missing_shape:
+                found.append(char)
+        except (OSError, ValueError):
+            continue
+    return found
+
+
+def describe_missing(zone_name: str | None, chars: list[str], limit: int = 8, codes: bool = False) -> str:
+    """One sentence for the user: which characters a font cannot draw.
+
+    ``codes=True`` adds each character's code ("中 U+4E2D"), for a console that may not show it."""
+    label = (lambda c: f"{c} U+{ord(c):04X}") if codes else (lambda c: c)
+    shown = " ".join(label(c) for c in chars[:limit]) + (f" and {len(chars) - limit} more" if len(chars) > limit else "")
+    where = f"zone {zone_name!r}: " if zone_name else ""
+    return f"{where}the font cannot draw {shown} (they print as boxes). Choose another font"

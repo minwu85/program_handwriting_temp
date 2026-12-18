@@ -7,12 +7,12 @@ Command line:
 import argparse
 import math
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageColor, ImageOps, UnidentifiedImageError
 
-from handwriting_sim.core.fonts import load_font
+from handwriting_sim.core.fonts import describe_missing, load_font, missing_characters
 from handwriting_sim.core.jitter import Jitter
 from handwriting_sim.core.layout import wrap_text
 from handwriting_sim.core.project import Project, Zone, Style, load_project
@@ -32,6 +32,7 @@ EXIF_ORIENTATION = 0x0112
 class RenderResult:
     page: Image.Image
     overflow: list[str]  # names of zones whose text did not all fit
+    missing: dict[str, list[str]] = field(default_factory=dict)  # zone name -> characters its font cannot draw
 
 
 def _px(mm: float, dpi: int) -> int:
@@ -46,21 +47,25 @@ def render_project(project: Project) -> RenderResult:
 
     layer = Image.new("RGB", size, "white")
     overflow: list[str] = []
+    missing: dict[str, list[str]] = {}
     for index, zone in enumerate(project.zones):
         if not zone.text.strip():
             continue
         style = project.style_for(zone)
         variation = Jitter(project.seed_for(index), style.jitter)
-        if _draw_zone(project, layer, zone, style, variation):
+        cut, absent = _draw_zone(project, layer, zone, style, variation)
+        if cut:
             overflow.append(zone.name)
+        if absent:
+            missing[zone.name] = absent
 
     # Multiply keeps the template's printed lines visible and never lightens anything.
     page = ImageChops.multiply(template, layer) if template is not None else layer
-    return RenderResult(page, overflow)
+    return RenderResult(page, overflow, missing)
 
 
-def _draw_zone(project: Project, layer, zone: Zone, style: Style, variation: Jitter) -> bool:
-    """Draw one zone. Returns True if some of its text did not fit."""
+def _draw_zone(project: Project, layer, zone: Zone, style: Style, variation: Jitter) -> tuple[bool, list[str]]:
+    """Draw one zone. Returns (some of its text did not fit, characters the font cannot draw)."""
     dpi = project.dpi
     x, y = _px(zone.x_mm, dpi), _px(zone.y_mm, dpi)
     width, height = _px(zone.width_mm, dpi), _px(zone.height_mm, dpi)
@@ -94,7 +99,7 @@ def _draw_zone(project: Project, layer, zone: Zone, style: Style, variation: Jit
             style.ink,
             ImageColor.getrgb(style.ink),
         )
-    return len(lines) > fit
+    return len(lines) > fit, missing_characters(font, zone.text)
 
 
 def _too_large(path: Path, pixels: int) -> ValueError:
@@ -168,6 +173,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.exit(1, f"error: {error}\n")
     for name in result.overflow:
         print(f"warning: the text for zone {name!r} does not all fit and was cut", file=sys.stderr)
+    for name, chars in result.missing.items():
+        print(f"warning: {describe_missing(name, chars, codes=True)}", file=sys.stderr)
     print(out)
     return 0
 

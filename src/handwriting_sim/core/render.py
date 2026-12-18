@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PIL import Image, ImageColor, ImageDraw
 
-from handwriting_sim.core.fonts import load_font
+from handwriting_sim.core.fonts import describe_missing, load_font, missing_characters
 from handwriting_sim.core.jitter import Jitter
 from handwriting_sim.core.layout import wrap_text
 from handwriting_sim.core.project import (
@@ -252,6 +252,12 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError) as error:  # includes a missing font and an output that cannot be written
         parser.exit(1, f"error: {error}\n")
 
+    try:
+        absent = missing_characters(load_font(args.font, 24), text)
+    except (OSError, ValueError):
+        absent = []
+    if absent:
+        print(f"warning: {describe_missing(None, absent, codes=True)}", file=sys.stderr)
     for path in paths:
         print(path)
     return 0

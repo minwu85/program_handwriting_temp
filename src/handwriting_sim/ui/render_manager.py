@@ -23,7 +23,7 @@ def pil_to_qimage(image: Image.Image) -> QImage:
 
 
 class _Signals(QObject):
-    done = Signal(object, object)  # QImage, list of overflowing zone names
+    done = Signal(object, object, object)  # QImage, overflowing zone names, {zone: characters the font cannot draw}
     failed = Signal(str)
 
 
@@ -35,7 +35,7 @@ class _Job(QRunnable):
     def run(self) -> None:
         try:
             result = render_project(self.project)
-            self.signals.done.emit(pil_to_qimage(result.page), result.overflow)
+            self.signals.done.emit(pil_to_qimage(result.page), result.overflow, result.missing)
         except (ValueError, OSError) as problem:  # includes FileNotFoundError
             self.signals.failed.emit(str(problem))
         except Exception as problem:  # never let a worker die silently
@@ -44,6 +44,7 @@ class _Job(QRunnable):
 
 class RenderManager(QObject):
     rendered = Signal(object, object)  # QImage, overflow names
+    missing_found = Signal(object)  # {zone: characters its font cannot draw}; sent just before `rendered`
     failed = Signal(str)
     busy_changed = Signal(bool)
 
@@ -92,7 +93,8 @@ class RenderManager(QObject):
         elif self.idle:
             self.busy_changed.emit(False)
 
-    def _on_done(self, image, overflow) -> None:
+    def _on_done(self, image, overflow, missing) -> None:
+        self.missing_found.emit(missing)
         self.rendered.emit(image, overflow)
         self._finish()
 
