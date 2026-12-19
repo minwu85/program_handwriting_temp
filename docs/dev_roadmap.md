@@ -107,13 +107,13 @@ Type text, choose a font and a template, see a handwritten-looking page, and pri
 | 0.7.0 | Release readiness | review each 1.0.0 criterion and the whole user journey; close the gaps in basic use (command-line help, a readable and searchable font list, Delete key with a safety question, README setup note); an end-to-end journey test | completed (every 1.0.0 criterion checked; 509 tests); only the paper test is open |
 | 0.8.0 | No silent wrong output, and undo | a warning when the font cannot draw a character (boxes), undo and redo of every edit | completed (574 tests) |
 | 0.9.0 | Protect the user's work | a save never destroys the old file (write to a temporary file, then replace), reserved Windows names refused, a recovery copy every 30 s offered after a crash | completed (686 tests) |
-| 0.10.0 | Easy to start, easy to diagnose | one-step start script (start.bat), a `handwriting-sim` command, `--check` self-check that says what is wrong | in progress (plan in dev log) |
+| 0.10.0 | Easy to start, easy to diagnose | one-step start script (start.bat), a `handwriting-sim` command, `--check` self-check that says what is wrong | completed (734 tests; a real first start from nothing took 110 s) |
 
 **Dependencies**
 Pillow, pytest, PySide6 (approved), img2pdf (approved).
 
 **Progress**
-In progress: 9 of 10 stages completed (0.0.1, 0.1.0, 0.2.0, 0.3.0, 0.4.0, 0.6.0, 0.7.0, 0.8.0, 0.9.0). 0.5.0 is built and tested but not complete: the paper test (print the calibration page, then a form, and check on a real printer) has not been done; the user will do it later. When it passes, 1.0.0 can be released.
+In progress: 10 of 11 stages completed (0.0.1, 0.1.0, 0.2.0, 0.3.0, 0.4.0, 0.6.0, 0.7.0, 0.8.0, 0.9.0, 0.10.0). 0.5.0 is built and tested but not complete: the paper test (print the calibration page, then a form, and check on a real printer) has not been done; the user will do it later. When it passes, 1.0.0 can be released.
 
 User direction, 2026-12-18: 1.0.0 means the basic functions work and the program runs without many errors. 2.0.0 is to move on to the UI style, the format and layout, and more features; the contents listed for 1.1.0 to 2.0.0 in section 7 will be revisited when 1.0.0 is reached and are not changed now.
 

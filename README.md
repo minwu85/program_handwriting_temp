@@ -17,9 +17,11 @@ A small Python program that turns typed text into a page that looks handwritten,
 
 ## Status
 
-Version 0.9.0, early development. A window (Display on the left, Editor on the right) lets you open or create a form project, draw boxes (zones) on it with the mouse, type text into each, choose a font and style, and watch the handwritten page update. Command-line tools do the same without the window. You can export a PNG or a PDF (real page size, 300 DPI), print, and print a calibration page to correct a printer that prints slightly off or small. Printing has been tested up to a PDF; it has **not** yet been checked on paper.
+Version 0.10.0, early development. A window (Display on the left, Editor on the right) lets you open or create a form project, draw boxes (zones) on it with the mouse, type text into each, choose a font and style, and watch the handwritten page update. Command-line tools do the same without the window. You can export a PNG or a PDF (real page size, 300 DPI), print, and print a calibration page to correct a printer that prints slightly off or small. Printing has been tested up to a PDF; it has **not** yet been checked on paper.
 
-Try it (Windows, PowerShell):
+Quick start (Windows): install Python 3.11 or newer from python.org, then double-click `start.bat` in the project folder. The first start creates a private environment (`.venv`) and downloads what the program needs (about 100 MB, a couple of minutes); after that it opens the window in a few seconds. `start.bat my-project.json` opens a project, and `start.bat --check` tests that everything works and says what is wrong if not (Python version, missing packages, Qt, fonts, drawing, PDF, printers, the data folder). `start.bat` runs `start.ps1` with PowerShell's script policy relaxed for that one run only; it changes no setting on the computer, deletes nothing and installs only into `.venv`. After `pip install -e .` there is also a `handwriting-sim` command.
+
+Or by hand (Windows, PowerShell):
 
 ```powershell
 py -3.13 -m venv .venv

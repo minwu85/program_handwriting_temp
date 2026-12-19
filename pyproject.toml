@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "handwriting-sim"
-version = "0.9.0"
+version = "0.10.0"
 description = "Turn typed text into handwriting-style pages on a chosen template, ready to print."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -25,6 +25,9 @@ dev = [
     "PySide6-Essentials>=6.6",
     "img2pdf>=0.5",
 ]
+
+[project.scripts]
+handwriting-sim = "handwriting_sim.__main__:run"
 
 [tool.setuptools.packages.find]
 where = ["src"]
