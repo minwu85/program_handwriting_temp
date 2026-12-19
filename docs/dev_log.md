@@ -463,3 +463,37 @@ Workflow for every version: Inspect, Document, Plan, Implement, Test, Update doc
 
 **Next Steps**
 - The user's paper test, then 1.0.0 (fix what it shows as 0.9.1). After 1.0.0: 2.0.0 (UI style, format and layout, more features).
+
+## 0.10.0: Easy to start, easy to diagnose (2026-12-19)
+
+**Plan**
+- Why: the user again asked to do the paper test later and start the next stage. 1.0.0 means "the program can be run successfully". Every stage so far was tested from a clean clone by me, with commands a developer knows. A person who just downloaded the project faces five commands (create a virtual environment, activate it, which may be blocked by PowerShell, install with the right extra, make a demo, start), and if something is wrong (old Python, a missing package, a window that will not open) there is no way to tell what. This stage makes starting a one-step action and gives a command that says what is wrong. No new feature in the program itself; UI style, layout and extra features stay for 2.0.0.
+- Inspect (before this plan): `pyproject.toml` has no command to start the program; the README start-up is five lines and one of them is often blocked (execution policy, 0.7.0 note); the printer list is quick (0.01 s on this machine, so a check can include it); nothing reports which part is missing when the window does not start except a one-line message about PySide6.
+- Gaps (this stage's work):
+  - E1. No one-step start. A new user must know about virtual environments and pip.
+  - E2. No command named after the program (`handwriting-sim`).
+  - E3. No self-check: when "it does not run", nobody can tell whether the cause is the Python version, a missing package, Qt unable to start, no fonts, a data folder that cannot be written, or the core drawing code.
+- Fixes planned (no new dependency; everything uses what is already approved):
+  - E1: `start.ps1` and a double-clickable `start.bat`. The script: finds Python 3.11 or newer (`py -3`, then `python`; it says so if none), creates `.venv` if missing, installs the program with its window parts (`pip install -e ".[gui]"`) if anything is missing, then starts the window, passing the arguments on (`start.bat my.json`). On later starts it only checks that the packages import, which takes well under a second. If installing fails (no internet) it says what failed and waits for a key so the window does not vanish. The `.bat` runs the script with `-ExecutionPolicy Bypass` for that one process only (it changes no setting on the computer and runs only this project's script); the README says this in one sentence.
+  - E2: a `handwriting-sim` command (console script entry point), so after `pip install -e .` the program starts with `handwriting-sim project.json`.
+  - E3: `python -m handwriting_sim --check` (also `start.bat --check`). It prints one line per item, `OK`, `WARN` or `FAIL`, each with the reason and, for a problem, what to do: Python version (3.11 or newer), Pillow, the program's version, PySide6, Qt starting (headless, no window shown), img2pdf (WARN: PDF export would be missing), fonts found (WARN if none: only the built-in font), the built-in font drawing (a small test page is rendered with the program's own code and its size checked), PDF export (a test PDF is written and checked), printers found (WARN if none), the data folder writable (a test file is written and removed), and a leftover recovery copy (WARN: tells the user it will be offered at the next start). Exit code 0 if nothing FAILed, 1 otherwise; WARN does not fail. Each check never raises: a check that itself crashes becomes a FAIL line with the error.
+  - Tests: unit tests for each check (healthy, missing package simulated by blocking the import, a failing font, an unwritable folder, no printers, a crashing check), the report format, the exit code and `--check` through the real command in a separate process; a test that runs `start.ps1 --version` in the project folder (fast path with the existing environment; skipped if there is no PowerShell or no `.venv`), a test that the PowerShell script has no syntax errors (the PowerShell parser), and one that the `.bat` calls the script with the arguments passed on; a check that the `handwriting-sim` entry point is declared and points to a function that exists; then a real first-run trial of `start.ps1` in a fresh copy of the project (new virtual environment, installing from the internet), the real thing a new user does, timed and recorded in the log.
+- Files:
+  - changed: `pyproject.toml` (entry point, version 0.10.0), `src/handwriting_sim/__main__.py` (`--check`), `__init__.py`, README, roadmap, both logs
+  - new: `start.ps1`, `start.bat`, `src/handwriting_sim/check.py`, `tests/test_check.py`, `tests/test_start.py`
+- No new dependencies.
+- Expected outcome: on a machine with only Python installed, double-clicking `start.bat` ends with the window open; `python -m handwriting_sim --check` answers "what is wrong" in a few seconds.
+- Not in scope: the paper test (the user's, later); a packaged .exe or installer (PyInstaller is not approved; asked again when 2.0.0 is planned); macOS and Linux start scripts; automatic updates; the UI style and layout (2.0.0).
+
+**Problems** (expected, to check)
+- The first start installs PySide6 (about 70 MB for the Essentials package) from the internet; on a slow line it takes minutes, so the script says what it is doing. Offline first starts cannot work and the script says so.
+- If the project folder is on a path with spaces or non-ASCII characters, or on a network drive, the script must still work; tested with a path that has a space.
+- `start.bat` must not close the window before the user can read a failure; it pauses only on failure.
+- The self-check must not open a window or print anything on a headless machine; Qt is started with its offscreen platform inside the check only.
+- The check creates the program's data folder if it does not exist (to test writing); harmless, and it is the same folder the program uses.
+
+**Solutions**
+- To be filled in after implementation and testing.
+
+**Next Steps**
+- The user's paper test, then 1.0.0 (fix what it shows as 0.10.1). After 1.0.0: 2.0.0 (UI style, format and layout, more features).
