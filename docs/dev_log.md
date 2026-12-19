@@ -423,3 +423,36 @@ Workflow for every version: Inspect, Document, Plan, Implement, Test, Update doc
 
 **Next Steps**
 - The user's paper test, then 1.0.0 (fix what it shows as 0.8.1). After 1.0.0: 2.0.0 (UI style, format and layout, more features).
+
+## 0.9.0: Protect the user's work (2026-12-19)
+
+**Plan**
+- Why: the user again asked to do the paper test later and start the next stage. With 0.8.0 the program no longer hides wrong output and can undo edits. What is still unprotected is the work itself: the file on disk and the unsaved work in memory. 1.0.0 means the basic functions work reliably, and losing a form that took an hour to set up is the worst failure a basic function can have. This stage is about that and nothing else. No new feature beyond it; UI style, layout and extra features stay for 2.0.0.
+- Inspect (before this plan): read `save_project`, the close handling and the start-up code.
+  - H1. `save_project` writes with `Path.write_text`, which first truncates the existing file and then writes. If the disk is full, the drive is unplugged, or the program or computer stops in the middle, the old project is already gone and the new one is half written. Saving is the one moment the user trusts the program with the only copy. This is a real data-loss bug that has existed since 0.3.0.
+  - H2. A name Windows reserves (`CON.json`, `NUL.json`, `COM1.json`, `LPT1.json`, `PRN`, `AUX`) is accepted: the program says it saved, and nothing is on disk (known since 0.6.0). The same for names that end in a dot or a space, which Windows silently changes.
+  - H3. Unsaved work lives only in memory. A power cut, a crash that the crash guard logs but cannot undo, or Windows closing the window at a restart loses everything since the last save. The crash guard of 0.6.0 writes a log, but not the work.
+- Fixes planned:
+  - H1: `save_project` writes the text to a temporary file in the same folder (name plus `.tmp`), flushes it to disk (`fsync`), then replaces the real file in one step (`os.replace`). The old file stays whole until the new one is complete; if anything fails, the temporary file is removed and the old file is untouched. The saved text is read back and checked to be a valid project before the replace, so a bad write is found before it can replace a good file.
+  - H2: `save_project` refuses a reserved or unusable Windows name with a clear message ("'CON.json' is a name Windows reserves; choose another file name"). Checked on Windows only, by a small function that tests can call for both systems.
+  - H3: recovery copy. While there are unsaved changes, the window writes a recovery copy every 30 seconds, but only if something changed since the last copy. It goes to the program's own data folder (`%LOCALAPPDATA%\handwriting-sim\recovery`), never next to the user's files, and it uses the same atomic write. The copy is removed when the project is saved, when the user chooses Discard, when a new project is opened or started, and at a normal close. If it is still there at the next start (the program did not close normally), the window asks: "The program did not close normally. Restore the unsaved work from 14:32?" Restore puts the work back as unsaved changes (the name of the file it came from is kept, so Save writes to the right place; if that file is gone, it is untitled); No deletes the copy. An unreadable recovery copy is deleted with a status message, never an error. A new core module `core/recovery.py` holds the file work (no window code); the window only decides when. Opening a project given on the command line is skipped if the user restores.
+  - Tests: core tests for atomic saving (an interrupted write leaves the old file whole; a failed replace; a disk-full style error; the temporary file is always cleaned up; read-back check), reserved names (every name, any case, with and without folders, a dot or a space at the end, ordinary names that merely look similar such as `console.json`), recovery write/read/clear (valid, missing, corrupt, wrong type, truncated, empty file, a path that no longer exists); window tests for the timer (only when dirty, only when changed, none after save, none for a clean project), clearing at save/discard/open/close, the start-up question (restore, decline, nothing to restore, corrupt copy, arguments), and the journey test extended with a simulated crash (a recovery copy is left, a new window offers it, restore brings back the zones and the text); a mutation check of each behaviour.
+- Files:
+  - changed: `core/project.py`, `ui/state.py` (revision number, `restore`), `ui/main_window.py` (timer, question, clearing, `main`), `pyproject.toml` and `__init__.py` (0.9.0), README, roadmap, both logs
+  - new: `core/recovery.py`, `tests/test_recovery.py`, `tests/ui/test_recovery_window.py`
+- No new dependencies.
+- Expected outcome: pulling the power in the middle of a save, or stopping the program with unsaved work, never costs more than 30 seconds of work, and a save never destroys the previous file.
+- Not in scope: the paper test (the user's, later); keeping several old versions of a file (backups); recovery for two program windows open at the same time (they would share one recovery copy; the newer wins; documented); saving to a cloud folder; the UI style and layout (2.0.0).
+
+**Problems** (expected, to check)
+- `os.replace` can fail on Windows if another program (an antivirus or a sync tool) holds the target open for a moment; the save then reports a clear error and the old file stays whole. A short retry is a possible improvement, not planned now.
+- `fsync` on a slow disk or a network drive adds a short pause; project files are a few kilobytes, so it is far below what the user can notice.
+- The timer must never write while a modal question is open or a render is running in a way that slows typing: a copy takes about a millisecond (a few kilobytes of JSON); measured in the tests.
+- A recovery copy of a project whose template was on a drive that is no longer there: the project is restored as it is and the template error is shown in the usual way.
+- Two windows at once share one recovery copy (limit above).
+
+**Solutions**
+- To be filled in after implementation and testing.
+
+**Next Steps**
+- The user's paper test, then 1.0.0 (fix what it shows as 0.9.1). After 1.0.0: 2.0.0 (UI style, format and layout, more features).

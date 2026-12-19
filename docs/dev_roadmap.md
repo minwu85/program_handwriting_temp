@@ -106,6 +106,7 @@ Type text, choose a font and a template, see a handwritten-looking page, and pri
 | 0.6.0 | Stabilisation | no new features: find what breaks (odd input, huge sizes, bad files, window abuse, clean install) and fix it; one set of limits; errors that say what is wrong; a crash log | completed (two probe runs: no crash; 475 tests) |
 | 0.7.0 | Release readiness | review each 1.0.0 criterion and the whole user journey; close the gaps in basic use (command-line help, a readable and searchable font list, Delete key with a safety question, README setup note); an end-to-end journey test | completed (every 1.0.0 criterion checked; 509 tests); only the paper test is open |
 | 0.8.0 | No silent wrong output, and undo | a warning when the font cannot draw a character (boxes), undo and redo of every edit | completed (574 tests) |
+| 0.9.0 | Protect the user's work | a save never destroys the old file (write to a temporary file, then replace), reserved Windows names refused, a recovery copy every 30 s offered after a crash | in progress (plan in dev log) |
 
 **Dependencies**
 Pillow, pytest, PySide6 (approved), img2pdf (approved).
