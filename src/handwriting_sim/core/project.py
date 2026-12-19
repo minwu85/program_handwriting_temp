@@ -8,6 +8,7 @@ by hand.
 import codecs
 import json
 import math
+import os
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
@@ -212,12 +213,48 @@ class Project:
         return project
 
 
+WINDOWS_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{n}" for n in range(1, 10)), *(f"LPT{n}" for n in range(1, 10))}
+
+
+def unusable_file_name(name: str, windows: bool | None = None) -> str | None:
+    """Why Windows cannot keep a file called ``name`` (``None`` if it can).
+
+    Windows treats CON, NUL, COM1... as devices, with or without an ending, so a "saved" file
+    goes nowhere; a name ending in a dot or a space is silently changed. Other systems have no
+    such names, so this is only checked on Windows (``windows`` overrides, for tests)."""
+    if windows is None:
+        windows = os.name == "nt"
+    if not windows:
+        return None
+    if name.rstrip(" .") != name:
+        return f"{name!r} ends in a dot or a space, which Windows silently removes; choose another file name"
+    if name.split(".")[0].rstrip(" ").upper() in WINDOWS_RESERVED:
+        return f"{name!r} is a name Windows reserves; choose another file name"
+    return None
+
+
 def save_project(project: Project, path: str | Path) -> None:
+    """Write the project. The old file is never damaged: the new text goes to a temporary file
+    next to it, is read back and checked, and only then replaces the old file in one step."""
     project.validate()
     path = Path(path)
+    problem = unusable_file_name(path.name)
+    if problem:
+        raise ValueError(problem)
     path.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(project.to_dict(), indent=2, ensure_ascii=False)
-    path.write_text(text + "\n", encoding="utf-8")
+    text = json.dumps(project.to_dict(), indent=2, ensure_ascii=False) + "\n"
+    temporary = path.with_name(path.name + ".tmp")
+    try:
+        with open(temporary, "w", encoding="utf-8", newline="") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())  # on the disk, not only in the system's memory
+        # A write that went wrong (a full disk can cut it short) must not be allowed to replace a good file.
+        Project.from_dict(json.loads(temporary.read_text(encoding="utf-8")), base_dir=path.parent)
+        os.replace(temporary, path)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
 
 
 def _decode_json_bytes(raw: bytes, name: str) -> str:

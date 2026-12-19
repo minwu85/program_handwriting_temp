@@ -2,9 +2,10 @@
 
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, Qt
+from PySide6.QtCore import QSettings, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter
 from PySide6.QtWidgets import (
@@ -19,6 +20,7 @@ from PySide6.QtWidgets import (
 import handwriting_sim
 from handwriting_sim.core.compose import render_project
 from handwriting_sim.core.fonts import describe_missing
+from handwriting_sim.core.recovery import clear_recovery, has_recovery, read_recovery, write_recovery
 from handwriting_sim.core.export import apply_print_adjust, calibration_page, save_pdf, save_png
 from handwriting_sim.ui.crash_guard import CrashGuard
 from handwriting_sim.ui.display_view import DisplayPanel
@@ -36,12 +38,22 @@ from handwriting_sim.ui.state import ProjectState
 
 PROJECT_FILTER = "Handwriting projects (*.json)"
 TITLE = "Handwriting Simulator"
+RECOVERY_SECONDS = 30  # how often unsaved work is copied aside
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, delay_ms: int = 300, settings: QSettings | None = None):
+    def __init__(
+        self,
+        delay_ms: int = 300,
+        settings: QSettings | None = None,
+        recovery_dir: Path | str | None = None,
+        recovery_ms: int = RECOVERY_SECONDS * 1000,
+    ):
+        """``recovery_dir`` is where the recovery copy of unsaved work goes. ``None`` (the default)
+        turns recovery off, so a window made for a test never touches the user's real copy."""
         super().__init__()
         self.settings = settings if settings is not None else new_settings()
+        self.recovery_dir = Path(recovery_dir) if recovery_dir is not None else None
         self.state = ProjectState()
         self.manager = RenderManager(delay_ms)
         self.display = DisplayPanel()
@@ -61,6 +73,12 @@ class MainWindow(QMainWindow):
         self._build_menus()
         self._connect()
         self._show_project()
+        self._last_recovery_revision: int | None = None
+        self._recovery_timer = QTimer(self)
+        self._recovery_timer.setInterval(recovery_ms)
+        self._recovery_timer.timeout.connect(self.write_recovery_copy)
+        if self.recovery_dir is not None:
+            self._recovery_timer.start()
         self.statusBar().showMessage("Open a project, or start from a template image (File menu).")
 
     # ----- wiring -----
@@ -73,6 +91,8 @@ class MainWindow(QMainWindow):
         s.selection_changed.connect(d.view.set_selected)
         s.changed.connect(self._request_render)
         s.dirty_changed.connect(lambda _dirty: self._update_title())
+        s.dirty_changed.connect(self._dirty_changed)
+        s.project_loaded.connect(self.clear_recovery_copy)
         s.error.connect(lambda message: self.statusBar().showMessage(message, 10000))
         d.view.zone_drawn.connect(self._zone_drawn)
         d.view.zone_clicked.connect(s.select)
@@ -123,6 +143,62 @@ class MainWindow(QMainWindow):
         add(view_menu, "Actual size", self.display.view.zoom_100, "Ctrl+1")
         add(view_menu, "Zoom in", lambda: self.display.view.zoom_by(1.25), "Ctrl+=")
         add(view_menu, "Zoom out", lambda: self.display.view.zoom_by(1 / 1.25), "Ctrl+-")
+
+    # ----- recovery of unsaved work -----
+
+    def _dirty_changed(self, dirty: bool) -> None:
+        if not dirty:  # saved, or a project was opened: nothing is at risk any more
+            self.clear_recovery_copy()
+
+    def write_recovery_copy(self) -> bool:
+        """Copy the unsaved work aside, if there is any and it changed since the last copy."""
+        if self.recovery_dir is None or not self.state.dirty or self.state.revision == self._last_recovery_revision:
+            return False
+        revision = self.state.revision
+        try:
+            copy = self.state.copy_with_paths_relative_to(self.recovery_dir)
+            write_recovery(copy, self.state.path, self.recovery_dir)
+        except (OSError, ValueError) as problem:  # never let the safety net itself cause trouble
+            self.statusBar().showMessage(f"Could not write the recovery copy: {problem}", 10000)
+            return False
+        self._last_recovery_revision = revision
+        return True
+
+    def clear_recovery_copy(self) -> None:
+        self._last_recovery_revision = None
+        if self.recovery_dir is not None:
+            clear_recovery(self.recovery_dir)
+
+    def ask_restore(self, saved_at: datetime, original: Path | None) -> bool:
+        """Offer to bring back the work of a session that did not end normally."""
+        what = f"the unsaved work on {original.name}" if original else "the unsaved work"
+        answer = QMessageBox.question(
+            self,
+            TITLE,
+            f"The program did not close normally.\nRestore {what} from {saved_at:%H:%M} ({saved_at:%d %b})?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes,
+        )
+        return answer == QMessageBox.StandardButton.Yes
+
+    def offer_recovery(self) -> bool:
+        """At start-up: if a recovery copy was left behind, offer it. True if the work was restored."""
+        if self.recovery_dir is None or not has_recovery(self.recovery_dir):
+            return False
+        found = read_recovery(self.recovery_dir)
+        if found is None:  # not readable: it cannot help, and must not be offered again and again
+            clear_recovery(self.recovery_dir)
+            self.statusBar().showMessage("An unreadable recovery copy was removed.", 10000)
+            return False
+        if not self.ask_restore(found.saved_at, found.original):
+            clear_recovery(self.recovery_dir)
+            return False
+        original = found.original if found.original is not None and found.original.is_file() else None
+        found.project.base_dir = original.parent if original else None
+        self.state.restore(found.project, original)
+        self.write_recovery_copy()  # the restored work is in memory only: copy it aside again at once
+        self.statusBar().showMessage("Restored the unsaved work. Save it to keep it.", 10000)
+        return True
 
     def _update_history_actions(self) -> None:
         self.action_undo.setEnabled(self.state.can_undo)
@@ -398,10 +474,19 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event) -> None:  # noqa: N802
         if self._can_continue():
+            self._recovery_timer.stop()
+            self.clear_recovery_copy()  # a normal close: nothing is left to recover
             self.manager.shutdown()
             event.accept()
         else:
             event.ignore()
+
+
+def start_up(window: MainWindow, project: str | None) -> None:
+    """What happens once the window is open: offer to restore lost work, else open the given project."""
+    restored = window.offer_recovery()
+    if project and not restored:
+        window.state.open(project)  # a problem is shown in the status bar; the window still opens
 
 
 def main(project: str | None = None) -> int:
@@ -409,12 +494,12 @@ def main(project: str | None = None) -> int:
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName("handwriting-sim")  # fixed: it names the data folder (settings, error log)
     app.setApplicationVersion(handwriting_sim.__version__)
-    window = MainWindow()
+    data = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation)
+    window = MainWindow(recovery_dir=Path(data) / "recovery" if data else None)
     guard = CrashGuard(window)  # unexpected errors are logged and shown, not silent
     guard.install()
-    if project:
-        window.state.open(project)  # a problem is shown in the status bar; the window still opens
     window.show()
+    start_up(window, project)
     try:
         return app.exec()
     finally:

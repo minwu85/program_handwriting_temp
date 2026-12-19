@@ -78,6 +78,19 @@ class ProjectState(QObject):
         return next((z for z in self.project.zones if z.name == name), None)
 
     @property
+    def revision(self) -> int:
+        """A number that is different after every change, undo, redo or load (for "did anything change?")."""
+        return self._state_id
+
+    def copy_with_paths_relative_to(self, folder: Path) -> Project:
+        """A copy of the project for writing to ``folder`` (paths outside it become absolute)."""
+        return self._with_relative_paths(Path(folder))
+
+    def restore(self, project: Project, path: Path | None) -> None:
+        """Put recovered work back as unsaved changes of the file it came from (or untitled)."""
+        self._replace_project(project, path, dirty=True)
+
+    @property
     def can_undo(self) -> bool:
         return bool(self._undo)
 
